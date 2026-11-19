@@ -58,6 +58,15 @@ cherry-pick.
   directory, created by the run alone and removed at its end, and `tmpDirectory` defaults to
   `%ProgramData%\AltaStor\vddk` when that directory exists.
 
+### Fixed
+
+- On Linux, a tool whose output went to a process that had ended died of
+  SIGPIPE at its next progress line, before it could discard a partial
+  backup. That is what a stopped backup task does to the tools it runs: it
+  ends them and the process reading their output together, and the partial
+  backup stayed in the repository. The tools now ignore SIGPIPE, so the write
+  fails instead and an interrupted backup is still discarded.
+
 ### Changed
 
 - The `tmpDirectory` of the tool's own VDDK configuration is written in double quotes, as VMware's guide writes it, so

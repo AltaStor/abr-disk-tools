@@ -8,15 +8,17 @@ invokes once per disk, with the same commands, the same options apart from the
 hypervisor-specific ones, and the same `--json` results as the other tools
 built from this repository; they read and write the same repositories.
 
-It runs on Linux. The build is described in the
-[top-level README](../README.md); the result is a binary and the launcher
-that points it at a VDDK installation, `abr-vmdk-tool.sh`.
+It runs on Linux and on Windows 10 / Windows Server 2016 and later. The build
+is described in the [top-level README](../README.md). On Linux the result is a
+binary and the launcher that points it at a VDDK installation,
+`abr-vmdk-tool.sh`; on Windows it is `abr-vmdk-tool.exe` alone, which finds
+`vixDiskLib.dll` itself (see [Running It on Windows](#running-it-on-windows)).
 
 The command reference is [doc/abr-vmdk-tool.md](../doc/abr-vmdk-tool.md).
 
 ## Running It
 
-Run the launcher, not the binary — the binary on its own has no way to find the VDDK:
+On Linux, run the launcher, not the binary — the binary on its own has no way to find the VDDK:
 
 ```bash
 abr-vmdk-tool.sh <command> [options]
@@ -61,6 +63,50 @@ names the directory the VDDK keeps its logs and temporary files in when no
 server package creates. The binary never creates it: when it is missing, as in
 a run from a build tree, the VDDK keeps its own temporary directory, and a
 directory the variable names but that does not exist gets a warning.
+
+## Running It on Windows
+
+There is no launcher on Windows: run `abr-vmdk-tool.exe` itself.
+
+```bat
+abr-vmdk-tool.exe <command> [options]
+```
+
+It loads `vixDiskLib.dll` the way Windows looks for a DLL by name: beside the
+`.exe` first, then on `PATH`. Two variables name the library instead, and each
+is authoritative as on Linux: one that is set but does not resolve is reported,
+and the tool exits rather than run with another copy.
+
+| Variable | Names |
+| --- | --- |
+| `ABR_VMDK_TOOL_VDDK_DIR` | the VDDK root, whose `bin\vixDiskLib.dll` is loaded |
+| `ABR_VMDK_TOOL_VDDK_LIB` | the library file itself, under whatever name it has, in place of a VDDK root |
+
+They cannot be set together. The directory of a library named either way is
+put on the process's DLL search path before it is loaded, as the launcher puts
+a bundle's `lib64` on `LD_LIBRARY_PATH` on Linux: VMware's library goes on to
+load its transport plugins and its vSphere access library by name, and those
+import further DLLs of its `bin`.
+
+VMware's VDDK for Windows, tested with 8.0.3 and 9.1, runs from its `bin`,
+named with `ABR_VMDK_TOOL_VDDK_DIR` or put on `PATH` as VMware's guide has it.
+Its DLLs need the Visual C++ 2015-2022 runtime on the host; NBDSSL and NBD need
+nothing else installed, not its `vstor2` driver either. Without a
+`tmpDirectory` it keeps its logs in its own folder under the account's
+temporary directory, and writes none to stdout.
+
+The Windows build of [LibreVDDK](https://github.com/AltaStor/librevddk) is the
+`bin\vixDiskLib.dll` of its Windows runtime kit and is loaded the same way. It
+imports nothing but Windows' own DLLs, so it can also be copied beside the
+`.exe`. It reaches the disks of an ESXi host or a vCenter over NBDSSL and NBD:
+it has no HotAdd on Windows, and a `--transport` list that names HotAdd goes on
+to the transports after it. Its writes work as on Linux, and the configuration
+the tool hands it switches them on over NBD.
+
+Without `--vddk-config` that configuration is a file in the account's
+temporary directory, created for the run and removed at its end.
+`ABR_VMDK_TOOL_VDDK_TMPDIR` works as on Linux, and its default is
+`%ProgramData%\AltaStor\vddk`.
 
 ## Commands
 
@@ -176,6 +222,8 @@ valid JSON exactly when the blob is valid UTF-8. That holds for the manifests
 the backup server stores, which are themselves JSON.
 
 ## VDDK and the Library Search Path
+
+This section is about Linux.
 
 The VDDK bundle ships its own `libstdc++`, `libcrypto` and `libcurl`, all older
 than what this binary is compiled against, and it `dlopen`s transport plugins

@@ -2,7 +2,9 @@
 # Copyright © 2026 Norvitex OÜ (AltaStor.com)
 #
 # abr-vmdk-tool: VMware VMDKs, local or on an ESXi host or a vCenter, through
-# the VDDK. A binary and the launcher that points it at a VDDK installation.
+# the VDDK or the vSphere SOAP API. On Linux a binary and the launcher that
+# points it at a VDDK installation; on Windows one self-contained .exe that
+# finds vixDiskLib.dll itself.
 #
 # VDDK_DIR and the RPATH lists used below come from tool.cmake, which
 # the top-level CMakeLists.txt read before the libraries were added.
@@ -14,9 +16,28 @@ if(NOT "ABR_DISK_HAVE_VDDK" IN_LIST _abr_vmdk_tool_disk_defs
    AND NOT "ABR_DISK_HAVE_SOAP" IN_LIST _abr_vmdk_tool_disk_defs)
     message(FATAL_ERROR
         "abr-vmdk-tool needs the VDDK or the SOAP API, and abr-disk-lib was configured with neither.\n"
-        "Point CMake at an extracted VDDK with -DVDDK_DIR=/path/to/vddk, or fetch the vsphere-soap-lib\n"
-        "submodule with 'git submodule update --init --recursive'."
+        "Point CMake at a LibreVDDK tree or an extracted VDDK with -DVDDK_DIR=/path/to/vddk, or fetch the\n"
+        "vsphere-soap-lib submodule with 'git submodule update --init --recursive'."
     )
+endif()
+
+# The host's half of the VDDK defaults: the configuration file the VDDK starts with and, on Windows, the library
+# the environment names, which a launcher works out on Linux.
+if(WIN32)
+    set(_abr_vmdk_tool_host_source vddk_host_windows.cpp)
+else()
+    set(_abr_vmdk_tool_host_source vddk_host_posix.cpp)
+endif()
+
+abr_add_tool(abr-vmdk-tool
+    DESCRIPTION "AltaStor VMDK backup utility"
+    SOURCES disk_tool.cpp ${_abr_vmdk_tool_host_source}
+)
+
+# Like abr-vhdx-tool on Windows: every library comes in through the targets abr_add_tool links, as vcpkg's static
+# builds, and nothing else is needed. What follows is Linux's: the system libraries, the RPATH and the launcher.
+if(WIN32)
+    return()
 endif()
 
 set(THREADS_PREFER_PTHREAD_FLAG ON)
@@ -35,11 +56,6 @@ endif()
 if(NOT AWS_S3_LINK_TARGETS)
     message(FATAL_ERROR "AWS SDK S3 headers were found, but no link libraries were resolved.")
 endif()
-
-abr_add_tool(abr-vmdk-tool
-    DESCRIPTION "AltaStor VMDK backup utility"
-    SOURCES disk_tool.cpp
-)
 
 target_link_libraries(
     abr-vmdk-tool

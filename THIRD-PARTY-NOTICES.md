@@ -9,28 +9,28 @@ In the table, "built in" means compiled into the binary, so the notice below goe
 The versions are the ones the vcpkg baseline in [vcpkg.json](vcpkg.json) pins, and the ones vsphere-soap-lib fetches
 when they are not installed.
 
-| Component | License | `abr-vmdk-tool`, Linux | `abr-vhdx-tool.exe`, Windows |
-| --- | --- | --- | --- |
-| [AWS SDK for C++](#aws-sdk-for-c), core and S3 | Apache-2.0 | built in | built in |
-| [TinyXML-2](#tinyxml-2), bundled with the AWS SDK | Zlib | built in | built in |
-| [cJSON](#cjson), bundled with the AWS SDK and with aws-c-common | MIT | built in | built in |
-| [AWS Common Runtime](#aws-common-runtime) | Apache-2.0 | built in | built in |
-| [libcbor](#libcbor), bundled with aws-c-common | MIT | built in | built in |
-| [ittnotify](#ittnotify), bundled with aws-c-common | BSD-3-Clause | built in | built in |
-| [s2n-tls](#s2n-tls) | Apache-2.0 | built in | not used |
-| [OpenSSL 3](#openssl) | Apache-2.0 | system | built in |
-| [Zstandard](#zstandard) | BSD-3-Clause | system | built in |
-| [crc32c](#crc32c) | BSD-3-Clause | system, or built in from the copy in abr-backup-lib | built in |
-| [zlib](#zlib) | Zlib | system | built in |
-| [curl](#curl) | curl | system | not used |
-| [Boost](#boost): Asio, Beast and the libraries they use | BSL-1.0 | built in | not used |
-| [pugixml](#pugixml) | MIT | system, or built in when vsphere-soap-lib fetches it | not used |
-| [MinGW-w64 runtime](#mingw-w64-runtime) | ZPL-2.1, with its own terms for gdtoa and printf | not used | built in |
-| [winpthreads](#winpthreads) | MIT, with BSD-3-Clause for its pthread.h | not used | built in |
-| [GCC runtime](#gcc-runtime): libstdc++ and libgcc | GPL-3.0-or-later WITH GCC-exception-3.1 | system | built in |
+| Component | License | `abr-vmdk-tool`, Linux | `abr-vmdk-tool.exe`, Windows | `abr-vhdx-tool.exe`, Windows |
+| --- | --- | --- | --- | --- |
+| [AWS SDK for C++](#aws-sdk-for-c), core and S3 | Apache-2.0 | built in | built in | built in |
+| [TinyXML-2](#tinyxml-2), bundled with the AWS SDK | Zlib | built in | built in | built in |
+| [cJSON](#cjson), bundled with the AWS SDK and with aws-c-common | MIT | built in | built in | built in |
+| [AWS Common Runtime](#aws-common-runtime) | Apache-2.0 | built in | built in | built in |
+| [libcbor](#libcbor), bundled with aws-c-common | MIT | built in | built in | built in |
+| [ittnotify](#ittnotify), bundled with aws-c-common | BSD-3-Clause | built in | built in | built in |
+| [s2n-tls](#s2n-tls) | Apache-2.0 | built in | not used | not used |
+| [OpenSSL 3](#openssl) | Apache-2.0 | system | built in | built in |
+| [Zstandard](#zstandard) | BSD-3-Clause | system | built in | built in |
+| [crc32c](#crc32c) | BSD-3-Clause | system, or built in from the copy in abr-backup-lib | built in | built in |
+| [zlib](#zlib) | Zlib | system | built in | built in |
+| [curl](#curl) | curl | system | not used | not used |
+| [Boost](#boost): Asio, Beast and the libraries they use | BSL-1.0 | built in | built in | not used |
+| [pugixml](#pugixml) | MIT | system, or built in when vsphere-soap-lib fetches it | built in, as vsphere-soap-lib fetches it | not used |
+| [MinGW-w64 runtime](#mingw-w64-runtime) | ZPL-2.1, with its own terms for gdtoa and printf | not used | built in | built in |
+| [winpthreads](#winpthreads) | MIT, with BSD-3-Clause for its pthread.h | not used | built in | built in |
+| [GCC runtime](#gcc-runtime): libstdc++ and libgcc | GPL-3.0-or-later WITH GCC-exception-3.1 | system | built in | built in |
 
 The last three rows are the runtime of a MinGW-w64 build.
-An MSVC build of `abr-vhdx-tool.exe` has Microsoft's C and C++ runtime built in instead, under the license terms of
+An MSVC build of a Windows tool has Microsoft's C and C++ runtime built in instead, under the license terms of
 Visual Studio.
 
 `abr-vmdk-tool --api vddk` loads the VMware Virtual Disk Development Kit at run time from where it is installed on the

@@ -5,7 +5,7 @@ backup format -- one tool per virtual disk format, all built from this tree:
 
 | Tool | Disks | Runs on | Details |
 | --- | --- | --- | --- |
-| `abr-vmdk-tool` | plain files; VMware VMDKs, local or on an ESXi host or a vCenter, through the VDDK or the vSphere SOAP API | Linux | [vmdk-tool/README.md](vmdk-tool/README.md), [manual](doc/abr-vmdk-tool.md) |
+| `abr-vmdk-tool` | plain files; VMware VMDKs, local or on an ESXi host or a vCenter, through the VDDK or the vSphere SOAP API | Linux; Windows 10 / Server 2016 and later | [vmdk-tool/README.md](vmdk-tool/README.md), [manual](doc/abr-vmdk-tool.md) |
 | `abr-vhdx-tool` | plain files, disks and volumes; Hyper-V VHD, VHDX and AVHDX, through the Windows virtual disk service | Windows 10 / Server 2016 and later | [vhdx-tool/README.md](vhdx-tool/README.md), [manual](doc/abr-vhdx-tool.md) |
 
 They are the data movers a backup server invokes once per disk. Every tool has
@@ -36,13 +36,13 @@ One parameter says what the build is for; which tools come out follows from it.
 | `ABR_TARGET` | Host | Compiler | Builds |
 | --- | --- | --- | --- |
 | `linux` | Linux | the host's | `abr-vmdk-tool` |
-| `windows` | Windows | MSVC, or MinGW in an MSYS2 shell | `abr-vhdx-tool.exe` |
-| `windows-cross` | Linux (anything but Windows) | MinGW-w64 | `abr-vhdx-tool.exe` |
+| `windows` | Windows | MSVC, or MinGW in an MSYS2 shell | `abr-vhdx-tool.exe`, `abr-vmdk-tool.exe` |
+| `windows-cross` | Linux (anything but Windows) | MinGW-w64 | `abr-vhdx-tool.exe`, `abr-vmdk-tool.exe` |
 | `auto` (default) | any | the host's own, or the `CMAKE_TOOLCHAIN_FILE` on the command line | whatever that targets |
 
 A target the host cannot build is refused at configure time, with the one to
 use instead. Each preset has a build directory of its own, so a Linux machine
-builds both tools side by side:
+builds every tool for both systems side by side:
 
 ```bash
 cmake --preset linux         && cmake --build --preset linux
@@ -51,7 +51,7 @@ cmake --preset windows-cross && cmake --build --preset windows-cross
 
 ```
 build-linux/bin/abr-vmdk-tool   build-linux/bin/abr-vmdk-tool.sh
-build-windows-cross/bin/abr-vhdx-tool.exe
+build-windows-cross/bin/abr-vhdx-tool.exe   build-windows-cross/bin/abr-vmdk-tool.exe
 ```
 
 On Windows:
@@ -77,7 +77,7 @@ Common to every build:
 
 - CMake 3.20 or newer, and Ninja (or, on Windows, Visual Studio's generator)
 - vcpkg, which builds the AWS SDK for C++ (S3) -- and, for Windows, OpenSSL,
-  zstd and crc32c -- for the target from [vcpkg.json](vcpkg.json) during the
+  zlib, zstd and crc32c -- for the target from [vcpkg.json](vcpkg.json) during the
   configure. It is found at `$VCPKG_ROOT`, else `~/vcpkg`
   (`%USERPROFILE%\vcpkg` on Windows):
 
@@ -113,7 +113,7 @@ Common to every build:
 - system development packages: `libssl-dev`, `libcurl4-openssl-dev`,
   `libc-ares-dev`, `zlib1g-dev`, `libzstd-dev`
 
-### Linux to Windows (`windows-cross`): abr-vhdx-tool
+### Linux to Windows (`windows-cross`): abr-vhdx-tool and abr-vmdk-tool
 
 - MinGW-w64 targeting the Universal C Runtime (UCRT), with the `posix`
   thread model. On Debian 13 or later (and any distribution that packages it
@@ -139,7 +139,20 @@ Common to every build:
 No Hyper-V SDK is needed. The virtual disk API (`virtdisk.h`) ships with the
 Windows SDK and with MinGW-w64, and `virtdisk.dll` is part of every Windows.
 
-### Windows (`windows`): abr-vhdx-tool
+`abr-vmdk-tool.exe` takes the VDDK headers from `VDDK_DIR` as on Linux, and a
+[LibreVDDK](https://github.com/AltaStor/librevddk) source tree serves as well:
+both headers lay the structures out for Windows themselves. Without them the
+tool is built with the SOAP API alone. The SOAP API is built for Windows too,
+since a VDDK incremental asks vSphere through it what changed, with Boost and
+pugixml fetched by the configure as on Linux. The library itself,
+`vixDiskLib.dll`, is found at run time (see
+[vmdk-tool/README.md](vmdk-tool/README.md#running-it-on-windows)):
+
+```bash
+cmake --preset windows-cross -DVDDK_DIR=$HOME/librevddk
+```
+
+### Windows (`windows`): abr-vhdx-tool and abr-vmdk-tool
 
 Either of:
 
@@ -148,6 +161,10 @@ Either of:
 - MSYS2's UCRT64 environment with `mingw-w64-ucrt-x86_64-toolchain`, `cmake`
   and `ninja`, plus vcpkg as above. Not MINGW64, whose compiler targets
   `msvcrt.dll`; the configure refuses it.
+
+`abr-vmdk-tool.exe` needs the VDDK headers and fetches Boost and pugixml as
+in the cross build. So far it has been built with MinGW-w64 only, cross from
+Linux; an MSVC build of it has not been tried.
 
 ## Configure
 
@@ -192,8 +209,8 @@ The parameters:
 | `ABR_VERSION_STRING` | text without quotes or backslashes | empty | The full version, `26.11~pre+31.g6a11c8981539`: what `--version` prints, and the `FileVersion`/`ProductVersion` strings of each `.exe`. Empty is `ABR_VERSION`. |
 | `ABR_BUILD_VMDK_TOOL`, `ABR_BUILD_VHDX_TOOL` | `AUTO`, `ON`, `OFF` | `AUTO` | Whether to build that tool. `AUTO` is "when the target is one it supports"; `ON` for any other target is an error. |
 | `ABR_MINGW_TRIPLE` | a target triple | `x86_64-w64-mingw32ucrt` | `windows-cross` only: the MinGW-w64 compiler, `<triple>-g++` on `PATH`. It has to target UCRT. |
-| `VDDK_DIR` | a path | `../vddk`, beside the repository | The VDDK, for `abr-vmdk-tool`. Only `include/vixDiskLib.h` has to exist to build. |
-| `ABR_DISK_WITH_VDDK`, `ABR_DISK_WITH_SOAP` | `AUTO`, `ON`, `OFF` | `AUTO` | The two ways `abr-vmdk-tool` reaches VMware, `--api vddk` and `--api soap`. `AUTO` builds the VDDK where its headers are and SOAP where its submodule is, on Linux; `ON` makes a missing one an error. The tool needs at least one. |
+| `VDDK_DIR` | a path | `../vddk`, beside the repository | The VDDK or a LibreVDDK source tree, for `abr-vmdk-tool`. Only `include/vixDiskLib.h` has to exist to build. |
+| `ABR_DISK_WITH_VDDK`, `ABR_DISK_WITH_SOAP` | `AUTO`, `ON`, `OFF` | `AUTO` | The two ways `abr-vmdk-tool` reaches VMware, `--api vddk` and `--api soap`. `AUTO` builds the VDDK where its headers are, and SOAP where its submodule is on Linux; for Windows `abr-vmdk-tool` asks for SOAP. `ON` makes a missing one an error. The tool needs at least one. |
 | `VSPHERE_SOAP_LIB_DIR` | a path | `abr-disk-lib/vsphere-soap-lib/` | Another checkout of vsphere-soap-lib, for a change to both at once. |
 | `ABR_BACKUPLIB_DIR` | a path | `abr-backup-lib/` | Another checkout of the backup library, for a change to both at once. |
 | `ABR_DISKLIB_DIR` | a path | `abr-disk-lib/` | Another checkout of the disk library, for a change to both at once. |
@@ -243,8 +260,10 @@ cmake --install build-windows-cross --prefix /path/to/prefix --strip
 
 `abr-vmdk-tool` and its launcher `abr-vmdk-tool.sh` land in `<prefix>/bin`;
 the launcher looks for the binary beside itself, so keep the two together.
-`abr-vhdx-tool.exe` is the one file, also in `<prefix>/bin`; `--strip` takes a
-release build from about 17 MB down to 12.
+Each Windows tool is one file, also in `<prefix>/bin`; `--strip` takes a
+release build of `abr-vhdx-tool.exe` from about 17 MB down to 12. Neither
+installs a VDDK: `vixDiskLib.dll` is put beside `abr-vmdk-tool.exe`, or found
+as [vmdk-tool/README.md](vmdk-tool/README.md#running-it-on-windows) describes.
 
 Both put [LICENSE](LICENSE), [NOTICE](NOTICE) and [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) in
 `<prefix>/share/doc/abr-disk-tools`, the notices that go with every copy of the tools.
@@ -298,7 +317,7 @@ A redistribution keeps the attribution in [NOTICE](NOTICE).
 
 The tools are built with third-party software that keeps its own licenses: the AWS SDK for C++ and its runtime,
 OpenSSL, Zstandard, crc32c and zlib in both, Boost and pugixml in `abr-vmdk-tool`, and the MinGW-w64 and GCC runtimes
-in a MinGW build of `abr-vhdx-tool.exe`.
+in a MinGW build of a Windows tool.
 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) lists which of them each tool has built in and reproduces their
 notices and licenses.
 

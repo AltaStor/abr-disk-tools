@@ -6,8 +6,10 @@ API) and the `.abr` backup format, in either direction.
 This document is the manual for the commands and their options. 
 For how to build, install and run the tool, see the
 [top-level README](../README.md); everything below assumes the launcher,
-`abr-vmdk-tool.sh`, is what you invoke — the raw binary has no way to find the
-VDDK on its own.
+`abr-vmdk-tool.sh`, is what you invoke on Linux — the raw binary has no way to
+find the VDDK on its own. On Windows there is no launcher, and the examples
+read the same with `abr-vmdk-tool.exe` in its place (see
+[Running It on Windows](../vmdk-tool/README.md#running-it-on-windows)).
 
 ```
 abr-vmdk-tool.sh <command> [options]
@@ -161,7 +163,7 @@ With `--host`, the options below describe the vCenter/ESXi connection.
 | `--snapshot` | `MOREF` | Managed object reference of the VM snapshot to read from/write to, instead of the VM's current point. Over SOAP, backups only. |
 | `--nfc-port` | `PORT` | VDDK only. NFC port on the ESXi host used for the actual data transfer. Default: `902`. |
 | `--transport` | `MODES` | VDDK only. Colon-separated VDDK transport mode list, tried in order, e.g. `nbdssl:nbd:hotadd:san`. Left to VDDK's own default when omitted. |
-| `--vddk-config` | `FILE` | VDDK only. Configuration file handed to the VDDK when it starts (`VixDiskLib_InitEx`), with the settings VMware documents for transports and logging. A file that cannot be read is an error rather than a silent fall back to the defaults. The file is handed over as it is. Without the option the VDDK gets a configuration of the tool's own: two settings that switch on writes over NBD and HotAdd for LibreVDDK, which keeps them off by default (VMware's VDDK ignores them), and `tmpDirectory` set to the directory `ABR_VMDK_TOOL_VDDK_TMPDIR` names, by default `/var/log/altastor-backup/vddk`, as long as that directory exists, so its logs and temporary files are kept there. The tool never creates it: without it the VDDK keeps its own temporary directory. |
+| `--vddk-config` | `FILE` | VDDK only. Configuration file handed to the VDDK when it starts (`VixDiskLib_InitEx`), with the settings VMware documents for transports and logging. A file that cannot be read is an error rather than a silent fall back to the defaults. The file is handed over as it is. Without the option the VDDK gets a configuration of the tool's own: two settings that switch on writes over NBD and HotAdd for LibreVDDK, which keeps them off by default (VMware's VDDK ignores them), and `tmpDirectory` set to the directory `ABR_VMDK_TOOL_VDDK_TMPDIR` names, by default `/var/log/altastor-backup/vddk` on Linux and `%ProgramData%\AltaStor\vddk` on Windows, as long as that directory exists, so its logs and temporary files are kept there. The tool never creates it: without it the VDDK keeps its own temporary directory. |
 | `--quiesce` | — | SOAP only. Quiesce the guest file systems through VMware Tools when snapshotting a running VM for a backup. |
 | `--cluster` | `NAME` | SOAP only. Cluster or standalone host that the temporary VM of a new disk runs on. Needed only when the datastore is shared by more than one. |
 | `--resource-pool` | `NAME` | SOAP only. Resource pool of that cluster or host for the same. Default: its root pool. |

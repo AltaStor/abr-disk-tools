@@ -4,11 +4,9 @@
 // AltaStor VMDK backup utility
 //
 
-#include <cerrno>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
-#include <cstring>
 #include <filesystem>
 #include <iostream>
 #include <limits>
@@ -16,17 +14,21 @@
 #include <optional>
 #include <string>
 
-#include <sys/mman.h>
+// _exit(), which Windows declares in <stdlib.h>.
+#ifndef _WIN32
 #include <unistd.h>
+#endif
 
 #include "cli_options.h"
 #include "disk_device.h"
+#include "plat.h"
 #include "tool_commands.h"
 #include "tool_disk.h"
 #include "tool_help.h"
 #include "soap_disk.h"
 #include "tool_options.h"
 #include "vddk_disk.h"
+#include "vddk_host.h"
 #include "version.h"
 
 // Everything common/ shares between the tools is used here by its plain name,
@@ -97,8 +99,8 @@ constexpr Api kDefaultApi = Api::Soap;
 #endif
 
 // Where the VDDK keeps its logs and temporary files when no --vddk-config is given, unless the variable names another
-// directory. The tool never creates it: without it the VDDK keeps its own default.
-constexpr const char* kDefaultVddkTmpDirectory = "/var/log/altastor-backup/vddk";
+// directory; VddkHost::defaultTmpDirectory() is the default. The tool never creates it: without it the VDDK keeps
+// its own default.
 constexpr const char* kVddkTmpDirectoryVariable = "ABR_VMDK_TOOL_VDDK_TMPDIR";
 
 struct Options : Tool::CommonOptions {
@@ -133,7 +135,7 @@ void printVmdkOptions()
               << "      --vddk-config FILE  VDDK configuration file. Without it the VDDK keeps\n"
               << "                          its logs and temporary files in the directory\n"
               << "                          " << kVddkTmpDirectoryVariable << " names, by default\n"
-              << "                          " << kDefaultVddkTmpDirectory << ", if it exists\n"
+              << "                          " << VddkHost::kDefaultTmpDirectoryText << ", if it exists\n"
               << "  SOAP only:\n"
               << "      --quiesce           Quiesce the guest when snapshotting a running VM\n"
               << "      --cluster NAME      Cluster or host a new disk is uploaded through\n"
@@ -294,12 +296,7 @@ bool parseOptions(int argc, char* argv[], Options& options)
         return false;
     }
 
-    // The launcher takes this variable to set the library search path before the process starts.
-    // The binary has to load the same file, which the bare library name would not find under another name.
-    if (const char* file = std::getenv("ABR_VMDK_TOOL_VDDK_LIB"); file && *file) {
-        options.vddk.libraryFile = file;
-    }
-    return true;
+    return VddkHost::libraryFromEnvironment(options.vddk);
 }
 
 // Handed to Tool::Context for the commands common/ runs. Not called parseSharedOptions:
@@ -386,10 +383,10 @@ bool checkVmdkOptions(const Options& options, bool forRestore)
 std::string vddkTmpDirectory()
 {
     const char* named = std::getenv(kVddkTmpDirectoryVariable);
-    const std::string directory = named && *named ? named : kDefaultVddkTmpDirectory;
+    const std::string directory = named && *named ? named : VddkHost::defaultTmpDirectory();
 
     std::error_code error;
-    if (std::filesystem::is_directory(directory, error)) {
+    if (!directory.empty() && std::filesystem::is_directory(Plat::path(directory), error)) {
         return directory;
     }
     if (named && *named) {
@@ -402,27 +399,18 @@ std::string vddkTmpDirectory()
 // The configuration the VDDK starts with when no --vddk-config is given. It makes vddkTmpDirectory() the VDDK's
 // temporary directory when there is one, and switches on writes over NBD and HotAdd for LibreVDDK, which keeps them
 // off until its configuration says so; VMware's VDDK ignores those keys.
-// The VDDK takes its settings from a file only, so they are written to an anonymous memory file it opens through
-// /proc. The descriptor stays open for the life of the process.
+// The directory is quoted, as VMware's guide writes it, so that a '#' in it is not read as a comment.
 // Returns the path the VDDK reads the configuration from, or an empty one when it cannot be made.
 std::string makeVddkConfig()
 {
     std::string text;
     if (const std::string directory = vddkTmpDirectory(); !directory.empty()) {
-        text = "tmpDirectory=" + directory + "\n";
+        text = "tmpDirectory=\"" + directory + "\"\n";
     }
     text += "OpenVddk.nbd.write = true\n"
             "OpenVddk.hotadd.write = true\n";
 
-    const int fd = memfd_create("abr-vmdk-tool-vddk-config", MFD_CLOEXEC);
-    if (fd < 0 || write(fd, text.data(), text.size()) != static_cast<ssize_t>(text.size())) {
-        std::cerr << "Error: cannot make the VDDK configuration: " << std::strerror(errno) << "\n";
-        if (fd >= 0) {
-            close(fd);
-        }
-        return {};
-    }
-    return "/proc/self/fd/" + std::to_string(fd);
+    return VddkHost::makeConfig(text);
 }
 #endif
 
@@ -623,6 +611,9 @@ int main(int argc, char* argv[])
                                        [] { return std::make_unique<VmdkTool>(); }};
 
     const int result = Tool::run(argc, argv, context, dispatch);
+
+    // The default VDDK configuration is a file of its own on Windows, which nothing removes on the way out below.
+    VddkHost::removeConfig();
 
     // FIXME: The exit status is the one verdict every caller reads, so it must not be left to exit().
     // Once the VDDK has been loaded, libvmacore has an atexit handler in the process that

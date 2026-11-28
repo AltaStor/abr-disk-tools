@@ -6,6 +6,32 @@ A release is a tag, `v<year>.<month>` and then `v<year>.<month>.<n>`, on its
 release branch (`v26.09.x` for 26.09); fixes reach a release branch from `main` by
 cherry-pick.
 
+## [Unreleased]
+
+`abr-vmdk-tool` runs on Windows as well as on Linux.
+
+### Added
+
+- `abr-vmdk-tool.exe`, for Windows 10 / Windows Server 2016 and later: one self-contained `.exe` like
+  `abr-vhdx-tool.exe`, built beside it by the `windows` and `windows-cross` targets, with the same commands and
+  options as on Linux.
+  `--api vddk` loads `vixDiskLib.dll` beside the tool or from `PATH`, or the library `ABR_VMDK_TOOL_VDDK_DIR` (its
+  `bin`) or `ABR_VMDK_TOOL_VDDK_LIB` names; with no launcher on Windows, the tool reads both variables itself and
+  refuses one that does not resolve.
+  `--api soap` is built in too, and asks vSphere what changed for a VDDK incremental as on Linux.
+  The directory of a library named either way goes on the process's DLL search path, where VMware's library finds
+  the plugins it loads for itself.
+  VMware's VDDK for Windows (8.0.3 and 9.1) and LibreVDDK's Windows build both serve, over NBDSSL and NBD, and
+  either header builds the tool (`VDDK_DIR`).
+- Without `--vddk-config`, the Windows tool hands the VDDK its configuration in a file in the account's temporary
+  directory, created by the run alone and removed at its end, and `tmpDirectory` defaults to
+  `%ProgramData%\AltaStor\vddk` when that directory exists.
+
+### Changed
+
+- The `tmpDirectory` of the tool's own VDDK configuration is written in double quotes, as VMware's guide writes it, so
+  that a `#` in the directory is not read as a comment.
+
 ## [v26.11] - 2026-11-26
 
 `abr-vmdk-tool` reaches VMware disks over the vSphere SOAP API as well as through the VDDK.

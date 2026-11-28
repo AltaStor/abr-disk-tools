@@ -2,16 +2,42 @@
 # Copyright © 2026 Norvitex OÜ (AltaStor.com)
 #
 # What abr-vmdk-tool needs settled before the libraries are added: where the
-# VDDK is, for abr-disk-lib to build its VMware backend against, and the RPATH
-# the tool is linked with because of it.
+# VDDK is, for abr-disk-lib to build its VMware backend against, and on Linux
+# the RPATH the tool is linked with because of it.
 
 # Beside the checkout rather than inside it by default: the bundle is neither
 # part of the repository nor specific to one checkout of it, and a sibling
 # directory is shared by every working tree next to it.
-set(VDDK_DIR "${CMAKE_SOURCE_DIR}/../vddk" CACHE PATH "Path to the VMware VDDK root")
+# Only its include/ is read, so a LibreVDDK source tree serves as well as a VDDK.
+set(VDDK_DIR "${CMAKE_SOURCE_DIR}/../vddk" CACHE PATH "Path to the VMware VDDK or LibreVDDK root")
 get_filename_component(VDDK_DIR "${VDDK_DIR}" ABSOLUTE BASE_DIR "${CMAKE_SOURCE_DIR}")
 
 set(VDDK_INCLUDE_DIR "${VDDK_DIR}/include")
+
+if(WIN32)
+    message(STATUS "Selected VDDK_DIR: ${VDDK_DIR}")
+
+    # abr-disk-lib builds the VDDK backend for Windows where its headers are, as for Linux.
+    # Both headers pack the VDDK's structures for Windows on their own, so no setting is needed for the layout.
+    if(NOT EXISTS "${VDDK_INCLUDE_DIR}/vixDiskLib.h")
+        message(STATUS
+            "VDDK headers not found at ${VDDK_INCLUDE_DIR}/vixDiskLib.h; abr-vmdk-tool is built "
+            "with the SOAP API alone unless -DABR_DISK_WITH_VDDK=ON. Point CMake at a LibreVDDK "
+            "source tree or an extracted VDDK with -DVDDK_DIR=/path/to/vddk"
+        )
+    endif()
+
+    # The SOAP API is left off for a Windows target unless asked for, and the tool needs it beside the VDDK:
+    # a VDDK incremental asks vSphere through it what changed. A value given on the command line stands.
+    if(NOT ABR_DISK_WITH_SOAP MATCHES "^(ON|OFF)$")
+        set(ABR_DISK_WITH_SOAP ON CACHE STRING "VMware SOAP backend (vsphere-soap-lib): AUTO, ON or OFF" FORCE)
+    endif()
+
+    # The rest is Linux's: the VDDK is a DLL found beside the tool or on PATH at run time, and everything the
+    # tool links comes from vcpkg as static libraries, so there is no RPATH and no system OpenSSL to choose.
+    return()
+endif()
+
 set(VDDK_LIBRARY_DIR "${VDDK_DIR}/lib64")
 set(VDDK_LIBRARY "${VDDK_LIBRARY_DIR}/libvixDiskLib.so")
 # The VDDK bundle ships its own libstdc++/libcrypto/libcurl. Those are older than

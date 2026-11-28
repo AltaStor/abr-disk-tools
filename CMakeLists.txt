@@ -96,7 +96,7 @@ enable_testing()
 
 include(cmake/tools.cmake)
 
-abr_tool(vmdk SYSTEMS Linux)
+abr_tool(vmdk SYSTEMS Linux Windows)
 abr_tool(vhdx SYSTEMS Windows)
 
 abr_enabled_tool_folders(_abr_tool_folders)

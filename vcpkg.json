@@ -17,6 +17,10 @@
       "platform": "windows | mingw"
     },
     {
+      "name": "zlib",
+      "platform": "windows | mingw"
+    },
+    {
       "name": "zstd",
       "platform": "windows | mingw"
     }

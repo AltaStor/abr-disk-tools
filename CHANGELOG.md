@@ -9,6 +9,7 @@ cherry-pick.
 ## [Unreleased]
 
 `abr-vmdk-tool` runs on Windows as well as on Linux.
+`abr-nbd-tool` and `nbdkit-abr-plugin` back up and restore the disks of Proxmox VE VMs over NBD.
 
 ### Added
 

@@ -27,6 +27,10 @@ namespace Tool
         // What interrupted() says is being released, which differs because
         // what each tool holds does.
         const char* interruptNote;
+
+        // What the command list says 'restore' writes, when that is not what 'backup' reads.
+        // Null means the same as backup; abr-nbd-tool restores to files and devices only.
+        const char* restoreNoun = nullptr;
     };
 
     void printMainHelp(const std::string& programName, const Branding& branding);
@@ -38,6 +42,7 @@ namespace Tool
     // differs in several places and they end by printing the tool's own disk
     // options, which only it can describe.
     void printCopyHelp(const std::string& programName);
+    void printEmptyHelp(const std::string& programName);
     void printListHelp(const std::string& programName);
     void printInfoHelp(const std::string& programName);
     void printVerifyHelp(const std::string& programName);

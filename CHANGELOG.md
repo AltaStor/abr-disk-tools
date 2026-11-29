@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to `abr-vmdk-tool` and `abr-vhdx-tool` are recorded here.
+All notable changes to `abr-vmdk-tool`, `abr-vhdx-tool`, `abr-nbd-tool` and `nbdkit-abr-plugin` are recorded here.
 
 A release is a tag, `v<year>.<month>` and then `v<year>.<month>.<n>`, on its
 release branch (`v26.09.x` for 26.09); fixes reach a release branch from `main` by
@@ -9,8 +9,40 @@ cherry-pick.
 ## [Unreleased]
 
 `abr-vmdk-tool` runs on Windows as well as on Linux.
+`abr-nbd-tool` and `nbdkit-abr-plugin` back up and restore the disks of Proxmox VE VMs over NBD.
 
 ### Added
+
+- `nbdkit-abr-plugin`, for Linux: an nbdkit plugin that serves a chain of
+  backups read-only over NBD as the disk it restores to, for Proxmox VE
+  restores, where `qemu-img` reads each disk from it. `folder`, `path` and
+  `chain` name the backups, on a file repository or with `mode=s3` on S3;
+  `key` and `secret-key` also take nbdkit's `-FD` and `+FILE` forms, which keep
+  secrets off the command line. It reads through abr-chain-reader's
+  `ChainReader`, one request at a time, reports where the chain holds data as
+  block status, and refuses a chain that starts with an incremental. A chain
+  on a file repository is opened before nbdkit writes its pidfile, so one that
+  does not open stops nbdkit first.
+
+- `empty`, in every tool: writes an incremental backup that holds no data on top
+  of `--parent`, with the parent's geometry, compression and encryption, for a
+  disk that has not changed since the parent was taken. A backup server records
+  one for a stopped VM that has not run since its last backup, instead of
+  reading the whole disk again. It is restored and merged like any other
+  incremental.
+
+- `abr-nbd-tool`, for Linux: backs up a disk exported over NBD, such as the
+  backup export Proxmox VE hands to a backup provider for each disk of a VM,
+  through libnbd and abr-disk-lib's new NBD backend. `--nbd` takes a Unix
+  socket path or an NBD URI and `--export` the export's name. A full backup
+  skips what the export reports as reading zero; `--type incremental
+  --change-id BITMAP` reads the blocks of a QEMU dirty bitmap, and an export
+  without that bitmap is an error rather than a full read. `--bwlimit` limits
+  the read rate, and `--discard` discards each range after reading it, which
+  frees the fleecing image of a PVE backup export. Restores and the storage
+  commands are the shared ones. Built where libnbd 1.18 or later is installed
+  (`ABR_BUILD_NBD_TOOL`), with an end-to-end test against
+  `qemu-storage-daemon` under `ctest`.
 
 - `abr-vmdk-tool.exe`, for Windows 10 / Windows Server 2016 and later: one self-contained `.exe` like
   `abr-vhdx-tool.exe`, built beside it by the `windows` and `windows-cross` targets, with the same commands and
@@ -26,6 +58,30 @@ cherry-pick.
 - Without `--vddk-config`, the Windows tool hands the VDDK its configuration in a file in the account's temporary
   directory, created by the run alone and removed at its end, and `tmpDirectory` defaults to
   `%ProgramData%\AltaStor\vddk` when that directory exists.
+
+### Fixed
+
+- A backup to a network share that lost writes the kernel made in the
+  background, say across a reconnect, was finalized as if complete: every
+  write had succeeded, and only closing the file reported the loss, which went
+  unchecked. The restore failed with a CRC mismatch. Such a backup now fails
+  and is discarded; the same holds for metadata saved with `meta_save`.
+- An S3 download that the SDK tried again after a failed attempt wrote past
+  the bytes the failed attempt had left in its buffer, so the read failed with
+  "Failed to flush response stream"; a retried metadata download would have
+  appended a second copy. Each attempt now starts from the beginning, and a
+  metadata download that cannot be written to its target fails instead of
+  reporting success.
+- A file repository's failed create, open, write or read now says why, from
+  errno, in an `Error:` line, which `--json` reports as the error. A failed
+  write used to print a meaningless byte count instead.
+
+- On Linux, a tool whose output went to a process that had ended died of
+  SIGPIPE at its next progress line, before it could discard a partial
+  backup. That is what a stopped backup task does to the tools it runs: it
+  ends them and the process reading their output together, and the partial
+  backup stayed in the repository. The tools now ignore SIGPIPE, so the write
+  fails instead and an interrupted backup is still discarded.
 
 ### Changed
 

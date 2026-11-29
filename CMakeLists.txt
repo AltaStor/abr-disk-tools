@@ -5,9 +5,13 @@
 # one tree.
 #
 #   common/         the CLI every tool shares
-#   vmdk-tool/, vhdx-tool/
+#   chain-reader/   abr-chain-reader: a chain of backups opened and merged, and read
+#                   as one disk image, for the tools and the nbdkit plugin
+#   vmdk-tool/, vhdx-tool/, nbd-tool/
 #                   one folder per format -- see cmake/tools.cmake for what
 #                   makes a folder a tool, and README.md for adding one
+#   nbdkit-plugin/  nbdkit-abr-plugin, which serves a chain over NBD for
+#                   Proxmox VE restores
 #   abr-backup-lib/ the .abr format and its storage (submodule)
 #   abr-disk-lib/   the disk backends (submodule)
 #
@@ -18,6 +22,8 @@
 #                           is one the tool supports"
 #   ABR_ENABLED_TOOLS       the tools to build, by format (vmdk, or vmdk,vhdx),
 #                           in place of those switches; empty leaves it to them
+#   ABR_BUILD_NBDKIT_PLUGIN AUTO | ON | OFF; AUTO is "on Linux, when pkg-config
+#                           finds nbdkit"
 #   ABR_VERSION             the numeric version, 26.11.31; 1.0.0 by default
 #   ABR_VERSION_STRING      the full version --version prints, 26.11~pre+31.g<hash>;
 #                           empty is ABR_VERSION
@@ -98,6 +104,7 @@ include(cmake/tools.cmake)
 
 abr_tool(vmdk SYSTEMS Linux Windows)
 abr_tool(vhdx SYSTEMS Windows)
+abr_tool(nbd SYSTEMS Linux)
 
 abr_enabled_tool_folders(_abr_tool_folders)
 
@@ -107,6 +114,10 @@ if(NOT _abr_tool_folders)
         "ABR_BUILD_<FMT>_TOOL switches as they are. See README.md for which tool supports "
         "which target.")
 endif()
+
+# The nbdkit plugin is decided here too: when it is built, the libraries below are
+# built position independent, so that they can go into a shared object.
+include(nbdkit-plugin/plugin.cmake)
 
 # --- What every target below inherits ------------------------------------------
 #
@@ -176,13 +187,14 @@ endif()
 
 # --- The libraries ------------------------------------------------------------
 #
-# In this order: common/ links the other two.
+# In this order: chain-reader/ links the first two, and common/ links all three.
 
 include(cmake/backuplib.cmake)
 include(cmake/disklib.cmake)
 
 add_subdirectory("${ABR_BACKUPLIB_DIR}" backuplib_build)
 add_subdirectory("${ABR_DISKLIB_DIR}" disklib_build)
+add_subdirectory(chain-reader)
 add_subdirectory(common)
 
 # One version for every tool's --version output and version resource.
@@ -192,6 +204,11 @@ configure_file(common/version.h.in "${ABR_GENERATED_INCLUDE_DIR}/version.h" @ONL
 foreach(_abr_tool IN LISTS _abr_tool_folders)
     add_subdirectory(${_abr_tool})
 endforeach()
+
+# After the tools, since its test makes its chains with abr-nbd-tool.
+if(ABR_NBDKIT_PLUGIN)
+    add_subdirectory(nbdkit-plugin)
+endif()
 
 # The license, the attribution a redistribution keeps and the notices of the third-party software built into the tools,
 # in share/doc/abr-disk-tools by default.

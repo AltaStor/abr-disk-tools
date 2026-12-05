@@ -83,6 +83,12 @@ cherry-pick.
   backup stayed in the repository. The tools now ignore SIGPIPE, so the write
   fails instead and an interrupted backup is still discarded.
 
+- Each index record of a backup carried three reserved bytes that the writer
+  never set, though the format defines them as zero: they held whatever the
+  memory had held before, so two backups of the same data were not identical.
+  They are now zero. Restores were not affected, and backups written before
+  are read as they are.
+
 ### Changed
 
 - The `tmpDirectory` of the tool's own VDDK configuration is written in double quotes, as VMware's guide writes it, so

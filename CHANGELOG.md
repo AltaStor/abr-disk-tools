@@ -21,7 +21,8 @@ cherry-pick.
   secrets off the command line. It reads through backuplib's `ChainDecoder`,
   one request at a time, with stored blocks fetched ahead on threads of their
   own: `read-mode=ahead` for restores, `read-mode=cache` with `cache-size` and
-  `cache-chunks` for random access, `threads` and `read-ahead` for both. It
+  `cache-chunks` for random access, `threads` and `read-ahead` for both, by
+  default 8 and 16 with `mode=s3` and 4 and 8 otherwise. It
   reports where the chain holds data as block status, and refuses a chain that
   starts with an incremental. A chain
   on a file repository is opened before nbdkit writes its pidfile, so one that

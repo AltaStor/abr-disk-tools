@@ -29,6 +29,7 @@
 #include <iostream>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <streambuf>
 #include <string>
 #include <string_view>
@@ -107,6 +108,9 @@ namespace
         std::vector<std::string> names;
         std::string s3Parameter;
         Abr::ChainReadOptions read;
+        // Given or not: without them the threads and read-ahead depend on the storage mode.
+        std::optional<uint32_t> threads;
+        std::optional<uint32_t> readAhead;
     };
 
     // What serving needs, from the opening of the chain to cleanup. The members go in reverse order: the chain closes
@@ -278,10 +282,12 @@ namespace
                     nbdkit_error("read-mode must be 'ahead' or 'cache'");
                     return -1;
                 }
-            } else if (name == "threads") {
-                return readCount(key, value, 64, config.read.threads);
-            } else if (name == "read-ahead") {
-                return readCount(key, value, 256, config.read.readAhead);
+            } else if (name == "threads" || name == "read-ahead") {
+                uint32_t count = 0;
+                if (readCount(key, value, name == "threads" ? 64 : 256, count) == -1) {
+                    return -1;
+                }
+                (name == "threads" ? config.threads : config.readAhead) = count;
             } else if (name == "cache-size") {
                 const int64_t size = nbdkit_parse_size(value);
                 if (size == -1) {
@@ -363,7 +369,13 @@ namespace
             }
 
             pServer->preferredBlockSize = preferredBlockSize(Chain::chainBufferSize(*pChain));
-            if (!pServer->reader.open(std::move(pChain), config.read) ||
+            // The threads and read-ahead suit the storage mode unless they were given.
+            Abr::ChainReadOptions read = config.read;
+            const Abr::ChainReadOptions defaults = Chain::defaultReadOptions(config.storage.mode);
+            read.threads = config.threads.value_or(defaults.threads);
+            read.readAhead = config.readAhead.value_or(defaults.readAhead);
+
+            if (!pServer->reader.open(std::move(pChain), read) ||
                 !pServer->reader.dataRanges(pServer->dataRanges)) {
                 return -1;
             }
@@ -519,8 +531,9 @@ namespace
             "read-mode=ahead|cache\n"
             "                     ahead (default): fetch the chunks that follow, for a restore that reads\n"
             "                     the disk once. cache: keep decoded chunks, for random access.\n"
-            "threads=N            Threads that fetch and decode chunks ahead (default: 4, 0 for none).\n"
-            "read-ahead=N         Most chunks fetched ahead at a time (default: 8).\n"
+            "threads=N            Threads that fetch and decode chunks ahead, 0 for none\n"
+            "                     (default: 8 with mode=s3, 4 otherwise).\n"
+            "read-ahead=N         Most chunks fetched ahead at a time (default: 16 with mode=s3, 8 otherwise).\n"
             "cache-size=SIZE cache-chunks=N\n"
             "                     Bounds of the cache with read-mode=cache (default: 256M and 64).",
         .open = abrOpen,

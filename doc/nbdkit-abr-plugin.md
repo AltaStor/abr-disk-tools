@@ -43,8 +43,8 @@ to nbdkit's: the version of the tools built with it.
 | `path-style` | boolean | Path-style S3 addressing, as `--path-style`. Default: false. |
 | `verify-tls` | boolean | Whether to verify the endpoint's certificate. Default: true; false is `--no-verify-tls`. |
 | `read-mode` | `ahead` \| `cache` | How stored blocks are kept, see [Reading the chain](#reading-the-chain). Default: `ahead`. |
-| `threads` | `N` | Threads that fetch and decode stored blocks ahead of the reads, at most 64. Default: 4; 0 reads every block when it is asked for. |
-| `read-ahead` | `N` | The most stored blocks fetched ahead at a time, at most 256. Default: 8. |
+| `threads` | `N` | Threads that fetch and decode stored blocks ahead of the reads, at most 64. Default: 8 with `mode=s3`, 4 otherwise; 0 reads every block when it is asked for. |
+| `read-ahead` | `N` | The most stored blocks fetched ahead at a time, at most 256. Default: 16 with `mode=s3`, 8 otherwise. |
 | `cache-size` | `SIZE` | With `read-mode=cache`, the most decoded data kept, in nbdkit's size forms such as `256M`. Default: 256M. |
 | `cache-chunks` | `N` | With `read-mode=cache`, the most decoded blocks kept. Default: 64. |
 
@@ -112,7 +112,11 @@ fetches overlap and Zstd and AES run on several cores:
   are the first to be evicted, so that a large file read once keeps the blocks
   random reads come back to.
 
-The threads start with the first request, after nbdkit has forked.
+Each S3 request waits for the endpoint's latency, so more of them in flight pay
+off there: in the lab, reading a chain from MinIO took about half as long with 8
+threads as with 4. From a local or SMB repository the reads are bound by
+decoding, and more threads than cores gain nothing. The threads start with the
+first request, after nbdkit has forked.
 
 ## Opening the chain and errors
 

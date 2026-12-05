@@ -18,9 +18,12 @@ cherry-pick.
   restores, where `qemu-img` reads each disk from it. `folder`, `path` and
   `chain` name the backups, on a file repository or with `mode=s3` on S3;
   `key` and `secret-key` also take nbdkit's `-FD` and `+FILE` forms, which keep
-  secrets off the command line. It reads through abr-chain-reader's
-  `ChainReader`, one request at a time, reports where the chain holds data as
-  block status, and refuses a chain that starts with an incremental. A chain
+  secrets off the command line. It reads through backuplib's `ChainDecoder`,
+  one request at a time, with stored blocks fetched ahead on threads of their
+  own: `read-mode=ahead` for restores, `read-mode=cache` with `cache-size` and
+  `cache-chunks` for random access, `threads` and `read-ahead` for both. It
+  reports where the chain holds data as block status, and refuses a chain that
+  starts with an incremental. A chain
   on a file repository is opened before nbdkit writes its pidfile, so one that
   does not open stops nbdkit first.
 

@@ -21,6 +21,7 @@ to nbdkit's: the version of the tools built with it.
 - [Parameters](#parameters)
 - [Secrets](#secrets)
 - [What it serves](#what-it-serves)
+- [Reading the chain](#reading-the-chain)
 - [Opening the chain and errors](#opening-the-chain-and-errors)
 - [Proxmox VE restores](#proxmox-ve-restores)
 - [Examples](#examples)
@@ -41,6 +42,11 @@ to nbdkit's: the version of the tools built with it.
 | `aws-profile` | `NAME` | A profile of the AWS configuration files, in place of the keys. |
 | `path-style` | boolean | Path-style S3 addressing, as `--path-style`. Default: false. |
 | `verify-tls` | boolean | Whether to verify the endpoint's certificate. Default: true; false is `--no-verify-tls`. |
+| `read-mode` | `ahead` \| `cache` | How stored blocks are kept, see [Reading the chain](#reading-the-chain). Default: `ahead`. |
+| `threads` | `N` | Threads that fetch and decode stored blocks ahead of the reads, at most 64. Default: 4; 0 reads every block when it is asked for. |
+| `read-ahead` | `N` | The most stored blocks fetched ahead at a time, at most 256. Default: 8. |
+| `cache-size` | `SIZE` | With `read-mode=cache`, the most decoded data kept, in nbdkit's size forms such as `256M`. Default: 256M. |
+| `cache-chunks` | `N` | With `read-mode=cache`, the most decoded blocks kept. Default: 64. |
 
 The S3 parameters go with `mode=s3`; any of them in file mode is refused. A
 boolean is anything nbdkit reads as one: `true`, `false`, `on`, `off`, `1`,
@@ -81,11 +87,32 @@ no command line. nbdkit drops a trailing newline from what it reads.
   the largest block the chain stores, rounded down to a power of two, 4 MiB by
   default: a read of that size and alignment decodes each stored block once.
   No maximum beyond nbdkit's own.
-- **One request at a time.** backuplib's reads are not thread-safe, so the
-  plugin uses nbdkit's `serialize_all_requests` thread model, with the chain
-  opened once per process. It does not offer multi-conn. The last decoded block
-  of each backup is kept, so small sequential reads cost one decode per stored
-  block.
+- **One request at a time.** The plugin uses nbdkit's `serialize_all_requests`
+  thread model, with the chain opened once per process, and does not offer
+  multi-conn. Stored blocks are fetched and decoded on threads of their own,
+  see below.
+
+## Reading the chain
+
+Every stored block is read, checked and decoded whole, however little of it a
+request wants, and on S3 each one is a request with the endpoint's latency. The
+plugin reads through backuplib's `ChainDecoder`, which keeps decoded blocks for
+the requests that follow and fetches the next ones on `threads` threads, so that
+fetches overlap and Zstd and AES run on several cores:
+
+- **`read-mode=ahead`**, the default, for a client that reads the disk once from
+  start to end, as `qemu-img` does in a restore. The next `read-ahead` blocks
+  the chain holds data in are fetched ahead of the reads, and a block is dropped
+  once its last byte has been read. A block split by a newer backup's block is
+  kept until its second part has been read.
+- **`read-mode=cache`**, for random access, as file-level restore reads a disk.
+  Decoded blocks are kept by least recent use, up to `cache-size` or
+  `cache-chunks`, whichever comes first, and blocks are fetched ahead only
+  while requests follow each other. Blocks a long sequential read goes through
+  are the first to be evicted, so that a large file read once keeps the blocks
+  random reads come back to.
+
+The threads start with the first request, after nbdkit has forked.
 
 ## Opening the chain and errors
 
@@ -105,7 +132,9 @@ Errors go through nbdkit's log, each line as an nbdkit error: on standard error
 in the foreground (`-f`, or with `--run`), and to syslog in the background. A
 failed read is an I/O error to the client. With `-v`, nbdkit also shows the
 plugin's debug lines, among them the size of the chain when it is opened and,
-at exit, how many reads it served and how many stored blocks it decoded.
+at exit, how many reads it served, how many stored blocks it decoded, how many
+of those were fetched ahead and never read, how often a decoded block was found
+and how often a request waited for one being fetched.
 
 ## Proxmox VE restores
 

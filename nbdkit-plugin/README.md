@@ -33,7 +33,9 @@ nbdkit -r -U - nbdkit-abr-plugin.so folder=/mnt/repo path=vm-101 chain=vm-101-sc
     --run 'qemu-img convert -f raw -O raw "$uri" disk.raw'
 ```
 
-reads a full backup into a raw image. `nbdkit nbdkit-abr-plugin.so --help`
+reads a full backup into a raw image. For random access, as file-level restore
+reads a disk, `read-mode=cache` keeps decoded blocks for the reads that come
+back to them. `nbdkit nbdkit-abr-plugin.so --help`
 lists the parameters, and `--version` prints the plugin's version next to
 nbdkit's, which is the version of the tools built with it.
 

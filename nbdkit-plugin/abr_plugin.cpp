@@ -8,9 +8,14 @@
 // in a restore of the whole chain with the tools.
 //
 //   nbdkit -r -U SOCKET nbdkit-abr-plugin.so folder=DIR [path=PATH] chain=FULL[,INCREMENTAL...] [key=-FD]
+//          [read-mode=ahead|cache] [threads=N] [read-ahead=N] [cache-size=SIZE] [cache-chunks=N]
+//
+// read-mode=ahead, the default, suits a restore that reads the disk once from start to end. read-mode=cache suits
+// random access, as file-level restore reads the disk: decoded chunks are kept for the reads that come back to them.
 //
 #define NBDKIT_API_VERSION 2
-// backuplib's restore reads are not thread-safe, so nbdkit passes one request at a time, across all connections.
+// ChainDecoder serves one caller at a time and fetches ahead on threads of its own, so nbdkit passes one request at
+// a time, across all connections.
 #define THREAD_MODEL NBDKIT_THREAD_MODEL_SERIALIZE_ALL_REQUESTS
 #include <nbdkit-plugin.h>
 
@@ -101,6 +106,7 @@ namespace
         Chain::StorageOptions storage;
         std::vector<std::string> names;
         std::string s3Parameter;
+        Abr::ChainReadOptions read;
     };
 
     // What serving needs, from the opening of the chain to cleanup. The members go in reverse order: the chain closes
@@ -161,6 +167,20 @@ namespace
             return -1;
         }
         result = parsed != 0;
+        return 0;
+    }
+
+    int readCount(const char* key, const char* value, uint32_t maximum, uint32_t& result)
+    {
+        uint32_t parsed = 0;
+        if (nbdkit_parse_uint32_t(key, value, &parsed) == -1) {
+            return -1;
+        }
+        if (parsed > maximum) {
+            nbdkit_error("%s takes at most %" PRIu32, key, maximum);
+            return -1;
+        }
+        result = parsed;
         return 0;
     }
 
@@ -248,6 +268,29 @@ namespace
                 return readBool(key, value, storage.pathStyle);
             } else if (name == "verify-tls") {
                 return readBool(key, value, storage.verifyTls);
+            } else if (name == "read-mode") {
+                const std::string mode = value;
+                if (mode == "ahead") {
+                    config.read.mode = Abr::ChainReadMode::ReadAhead;
+                } else if (mode == "cache") {
+                    config.read.mode = Abr::ChainReadMode::BlockCache;
+                } else {
+                    nbdkit_error("read-mode must be 'ahead' or 'cache'");
+                    return -1;
+                }
+            } else if (name == "threads") {
+                return readCount(key, value, 64, config.read.threads);
+            } else if (name == "read-ahead") {
+                return readCount(key, value, 256, config.read.readAhead);
+            } else if (name == "cache-size") {
+                const int64_t size = nbdkit_parse_size(value);
+                if (size == -1) {
+                    nbdkit_error("cache-size takes a size, such as 256M");
+                    return -1;
+                }
+                config.read.cacheBytes = static_cast<uint64_t>(size);
+            } else if (name == "cache-chunks") {
+                return readCount(key, value, 65536, config.read.cacheChunks);
             } else {
                 nbdkit_error("unknown parameter '%s'", key);
                 return -1;
@@ -320,7 +363,8 @@ namespace
             }
 
             pServer->preferredBlockSize = preferredBlockSize(Chain::chainBufferSize(*pChain));
-            if (!pServer->reader.open(std::move(pChain)) || !pServer->reader.dataRanges(pServer->dataRanges)) {
+            if (!pServer->reader.open(std::move(pChain), config.read) ||
+                !pServer->reader.dataRanges(pServer->dataRanges)) {
                 return -1;
             }
 
@@ -353,8 +397,11 @@ namespace
         if (!g_server) {
             return;
         }
-        nbdkit_debug("served %" PRIu64 " reads, decoded %" PRIu64 " stored blocks", g_server->reads,
-                     g_server->reader.chunkLoads());
+        const Abr::ChainReadStats stats = g_server->reader.stats();
+        nbdkit_debug("served %" PRIu64 " reads, decoded %" PRIu64 " stored blocks, %" PRIu64 " of them ahead and %"
+                     PRIu64 " never read, found %" PRIu64 " decoded, waited for %" PRIu64,
+                     g_server->reads, stats.chunkLoads, stats.prefetched, stats.prefetchUnused, stats.hits,
+                     stats.waits);
 
         guarded("cleanup", 0, [] {
             delete g_server;
@@ -468,7 +515,14 @@ namespace
             "key=KEY              Decryption key. -FD reads it from file descriptor FD, +FILE from a file.\n"
             "endpoint=URL region=REGION access-key=KEY secret-key=KEY aws-profile=NAME\n"
             "path-style=BOOL verify-tls=BOOL\n"
-            "                     S3 settings, with mode=s3. secret-key takes -FD and +FILE as key does.",
+            "                     S3 settings, with mode=s3. secret-key takes -FD and +FILE as key does.\n"
+            "read-mode=ahead|cache\n"
+            "                     ahead (default): fetch the chunks that follow, for a restore that reads\n"
+            "                     the disk once. cache: keep decoded chunks, for random access.\n"
+            "threads=N            Threads that fetch and decode chunks ahead (default: 4, 0 for none).\n"
+            "read-ahead=N         Most chunks fetched ahead at a time (default: 8).\n"
+            "cache-size=SIZE cache-chunks=N\n"
+            "                     Bounds of the cache with read-mode=cache (default: 256M and 64).",
         .open = abrOpen,
         .get_size = abrGetSize,
         .errno_is_preserved = 0,

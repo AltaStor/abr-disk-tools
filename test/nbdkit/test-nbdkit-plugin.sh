@@ -8,8 +8,8 @@
 #
 #   test-nbdkit-plugin.sh TOOL PLUGIN SCRATCH_DIR
 #
-# Checked: every point of the chain, a block zeroed after the full, the extents and block size nbdinfo reports, an
-# encrypted chain with its key from a file descriptor and from a file, a read-only repository, nbdkit in the background
+# Checked: every point of the chain, a block zeroed after the full, the read modes and their settings, the extents and
+# block size nbdinfo reports, an encrypted chain with its key from a file descriptor and from a file, a read-only repository, nbdkit in the background
 # with a pidfile and a relative folder, the version and the exported symbols, and the refusals: a chain that does not
 # open stops nbdkit before its pidfile, a wrong or missing key, a chain that starts with an incremental or holds a full
 # later on, and parameters that are missing, unknown or wrong.
@@ -127,6 +127,15 @@ cmp -s r-inc1.raw inc1.raw || fail "full,inc1 differs from the disk at the first
 read_back r-inc2.raw folder=repo chain=full,inc1,inc2 || fail "reading full,inc1,inc2 failed"
 cmp -s r-inc2.raw inc2.raw || fail "full,inc1,inc2 differs from the disk at the second incremental"
 
+step "the read modes and their settings"
+read_back r-cache.raw folder=repo chain=full,inc1,inc2 read-mode=cache || fail "reading with read-mode=cache failed"
+cmp -s r-cache.raw inc2.raw || fail "the chain read with read-mode=cache differs from the disk"
+read_back r-small.raw folder=repo chain=full,inc1,inc2 read-mode=cache threads=8 read-ahead=2 cache-size=8M \
+    cache-chunks=2 || fail "reading with a small cache failed"
+cmp -s r-small.raw inc2.raw || fail "the chain read with a small cache differs from the disk"
+read_back r-nothreads.raw folder=repo chain=full,inc1,inc2 threads=0 || fail "reading without threads failed"
+cmp -s r-nothreads.raw inc2.raw || fail "the chain read without threads differs from the disk"
+
 step "extents and block size"
 # Data where any backup holds a block, the zeroed block included, and holes that read as zeros elsewhere.
 serve 'nbdinfo --map "$uri"' folder=repo chain=full,inc1,inc2 | awk '{print $1, $2, $3}' > map.got
@@ -197,6 +206,9 @@ refused "an unknown parameter" "unknown parameter 'name'" folder=repo chain=full
 refused "a wrong mode" "mode must be 'file' or 's3'" folder=repo chain=full mode=nfs
 refused "an S3 parameter in file mode" "endpoint goes with mode=s3" folder=repo chain=full endpoint=http://s3.local
 refused "a bad boolean" "verify-tls takes a boolean" folder=repo chain=full mode=s3 verify-tls=maybe
+refused "a wrong read mode" "read-mode must be 'ahead' or 'cache'" folder=repo chain=full read-mode=random
+refused "too many threads" "threads takes at most 64" folder=repo chain=full threads=65
+refused "a bad cache size" "cache-size takes a size" folder=repo chain=full cache-size=lots
 
 step "version and exported symbols"
 # The provider checks that the plugin and the tool are of the same build.

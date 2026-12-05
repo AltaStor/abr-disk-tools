@@ -65,6 +65,7 @@ namespace Tool
     using Chain::buildCopyPlan;
     using Chain::openChain;
     using Chain::chainBufferSize;
+    using Chain::defaultReadOptions;
 
     std::string storageLocation(const StorageOptions& storage);
     std::string backupLocation(const StorageOptions& storage, const std::string& name);
@@ -75,12 +76,16 @@ namespace Tool
     bool copyToBackup(IDiskReader& reader, Abr::IBackup& backup, uint32_t bufferSize,
                       bool linePerUpdate);
 
+    // How the chain of 'restore' and 'copy' is read: ahead of the copy, with --read-threads and --read-ahead when
+    // they were given, and otherwise as suits the storage mode the chain is read from.
+    Abr::ChainReadOptions chainReadOptions(const CommonOptions& options, const std::string& mode);
+
     bool copyChainToBackup(BackupChain& chain, const std::vector<MergedPiece>& plan,
                            uint64_t total, Abr::IBackup& backup, uint32_t bufferSize,
-                           bool linePerUpdate);
+                           bool linePerUpdate, const Abr::ChainReadOptions& readOptions);
     bool copyChainToDisk(BackupChain& chain, const std::vector<MergedPiece>& plan,
                          uint64_t total, IDiskWriter& writer, uint32_t bufferSize,
-                         bool linePerUpdate);
+                         bool linePerUpdate, const Abr::ChainReadOptions& readOptions);
 
     // Whether restore was given what it applies in one way only: one backup by --name, or a
     // chain by --source-names, read from the storage the plain storage options describe.

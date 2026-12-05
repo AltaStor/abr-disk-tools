@@ -111,10 +111,12 @@ cherry-pick.
   45 MiB/s.
 
 - `restore` and `copy` read their chains through backuplib's `ChainDecoder`:
-  4 threads fetch and decode the next 8 stored blocks ahead of the copy, so S3
-  requests overlap and decompression and decryption use several cores, and a
-  block split by a newer backup's block is decoded once instead of once per
-  part. The chain's merge plan comes from backuplib as well.
+  threads fetch and decode the stored blocks ahead of the copy, so S3 requests
+  overlap and decompression and decryption use several cores, and a block
+  split by a newer backup's block is decoded once instead of once per part.
+  `--read-threads` and `--read-ahead` set how many threads and blocks; by
+  default 8 and 16 for a chain on S3 and 4 and 8 otherwise. The chain's merge
+  plan comes from backuplib as well.
 
 ## [v26.11] - 2026-11-26
 

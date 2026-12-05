@@ -153,8 +153,8 @@ int Tool::runCopy(const std::string& programName, int argc, char* argv[])
         return 1;
     }
 
-    bool ok = copyChainToBackup(chain, plan, total, *pBackup,
-                                alignBufferSize(bufferSize, base.sectorSize), options.json);
+    bool ok = copyChainToBackup(chain, plan, total, *pBackup, alignBufferSize(bufferSize, base.sectorSize),
+                                options.json, chainReadOptions(options, source.mode));
 
     info = pBackup->getInfo();
 

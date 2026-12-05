@@ -122,6 +122,8 @@ void printRestoreHelp(const std::string& programName)
               << "  -f, --force             Apply an incremental backup, or a chain that\n"
               << "                          starts with one, onto a target that already\n"
               << "                          holds its parent\n\n";
+    printChainReadOptions();
+    std::cout << "\n";
     printStorageOptions();
     std::cout << "\n";
     printNbdOptions(true);

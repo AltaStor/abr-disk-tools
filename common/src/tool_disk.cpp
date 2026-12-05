@@ -207,7 +207,8 @@ int Tool::runRestore(const std::string& programName, int argc, char* argv[])
     }
 
     bool ok = copyChainToDisk(chain, plan, total, *pTarget->writer,
-                              alignBufferSize(chainBufferSize(chain), geometry.sectorSize), options.json);
+                              alignBufferSize(chainBufferSize(chain), geometry.sectorSize), options.json,
+                              chainReadOptions(options, options.storage.mode));
 
     // Released here rather than at the end of the scope, so that a disk this restore
     // created and did not finish is gone before the failure is reported.

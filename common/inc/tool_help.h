@@ -38,6 +38,9 @@ namespace Tool
     void printStorageOptions();
     void printSourceStorageOptions();
 
+    // --read-threads and --read-ahead, which 'restore' and 'copy' take.
+    void printChainReadOptions();
+
     // printBackupHelp and printRestoreHelp stay with each tool: their wording
     // differs in several places and they end by printing the tool's own disk
     // options, which only it can describe.

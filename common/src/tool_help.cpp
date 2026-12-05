@@ -70,6 +70,16 @@ void Tool::printSourceStorageOptions()
               << "      --source-no-verify-tls     Disable TLS verification for S3\n";
 }
 
+void Tool::printChainReadOptions()
+{
+    std::cout << "Chain read options:\n"
+              << "      --read-threads NUM  Threads that fetch and decode the chain's stored\n"
+              << "                          blocks ahead of the copy, 0-" << kMaxReadThreads << ", 0 for none\n"
+              << "                          (default: 8 for a chain on S3, 4 otherwise)\n"
+              << "      --read-ahead NUM    Most stored blocks fetched ahead at a time, 0-" << kMaxReadAhead << "\n"
+              << "                          (default: 16 for a chain on S3, 8 otherwise)\n";
+}
+
 void Tool::printCopyHelp(const std::string& programName)
 {
     std::cout << "Usage: " << programName << " copy [options]\n\n"
@@ -101,6 +111,8 @@ void Tool::printCopyHelp(const std::string& programName)
               << "      --retention-till DATE\n"
               << "                          Hold it until DATE instead, in UTC as\n"
               << "                          YYYY-MM-DDTHH:MM:SSZ; one of the two is required\n\n";
+    printChainReadOptions();
+    std::cout << "\n";
     printStorageOptions();
     std::cout << "\n";
     printSourceStorageOptions();

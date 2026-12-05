@@ -70,6 +70,10 @@ namespace Tool
         // The backup 'empty' writes an incremental on top of.
         kOptParent,
 
+        // How 'restore' and 'copy' read their chain: threads, and chunks fetched ahead.
+        kOptReadThreads,
+        kOptReadAhead,
+
         // Reserved: the library will never use a value at or above this, and
         // leaves room below it to add one. A tool's enum starts here.
         kOptToolFirst = 512,
@@ -128,6 +132,11 @@ namespace Tool
         bool force = false;
         bool help = false;
         bool json = false;
+
+        // How many threads read the chain of 'restore' and 'copy', and how many chunks they fetch ahead. Unset, they
+        // depend on where the chain is, see Chain::defaultReadOptions.
+        std::optional<uint32_t> readThreads;
+        std::optional<uint32_t> readAhead;
 
         // The secrets come on standard input rather than on the command line,
         // which every process on the host can read. See readStdinKeys.
@@ -221,6 +230,13 @@ namespace Tool
     // The same moment written back as "YYYY-MM-DDTHH:MM:SSZ", which is how every output names it.
     std::string formatRetentionTill(int64_t seconds);
     bool parseCompression(const std::string& text, int& level);
+
+    // The most --read-threads and --read-ahead take.
+    constexpr uint32_t kMaxReadThreads = 64;
+    constexpr uint32_t kMaxReadAhead = 256;
+
+    // A count no greater than max, for --read-threads and --read-ahead.
+    bool parseReadCount(const char* option, const std::string& text, uint32_t max, uint32_t& value);
     bool parseBackupNames(const std::string& text, std::vector<std::string>& names);
 
     bool checkStorageOptions(const StorageOptions& storage);

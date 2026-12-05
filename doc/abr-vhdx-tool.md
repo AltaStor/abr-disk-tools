@@ -298,6 +298,8 @@ abr-vhdx-tool.exe restore [options]
 | `-t`, `--target` | `PATH` | Target file, disk or volume to restore to. Required unless `--vhdx` is given. |
 | `-k`, `--key` | `KEY` | Decryption key. Required if the backup was made with `--key`; omit for an unencrypted backup. A missing or wrong key is refused before the target is opened, so no virtual disk is created for it. |
 | `-f`, `--force` | — | Apply an incremental backup, or a chain that starts with one, onto a target that already holds its parent. |
+| `--read-threads` | `0`–`64` | Threads that fetch and decode the chain's stored blocks ahead of the restore. `0` reads each block when it is needed. Default: `8` for a chain on S3, `4` otherwise. |
+| `--read-ahead` | `0`–`256` | The most stored blocks fetched ahead at a time. Default: `16` for a chain on S3, `8` otherwise. |
 
 Plus the [storage options](#storage-options) and, when restoring to a virtual
 disk, the [virtual disk options](#virtual-disk-hyper-v-options).
@@ -392,6 +394,8 @@ abr-vhdx-tool.exe copy [options]
 | `--immutable` | `none` \| `governance` \| `compliance` | Hold the new backup under S3 Object Lock, as for [backup](#backup). |
 | `--retention` | `DAYS` | How long `--immutable` holds it, in days. |
 | `--retention-till` | `DATE` | Hold it until this moment in UTC instead, as for [backup](#backup). Mutually exclusive with `--retention`. |
+| `--read-threads` | `0`–`64` | Threads that fetch and decode the chain's stored blocks ahead of the copy. `0` reads each block when it is needed. Default: `8` for a chain on S3, `4` otherwise. |
+| `--read-ahead` | `0`–`256` | The most stored blocks fetched ahead at a time. Default: `16` for a chain on S3, `8` otherwise. |
 
 Plus the [storage options](#storage-options) for the destination, and the
 source storage options below for the chain.

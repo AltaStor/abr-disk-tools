@@ -42,6 +42,11 @@ namespace Chain
 
     std::shared_ptr<Abr::IBackupManager> openManager(const StorageOptions& storage);
 
+    // How a chain stored in the given mode is read when the caller names no threads or read-ahead. Each S3 request
+    // waits for the endpoint's latency, so more of them in flight pay off there; on a local or SMB repository the
+    // reads are bound by decoding, which more threads than cores do not speed up.
+    Abr::ChainReadOptions defaultReadOptions(const std::string& mode);
+
     // Whether the key a backup was opened with decrypts it; see the definition
     // for why this has to be asked before a restore touches its target.
     bool checkKey(Abr::IRestore& restore, const std::string& name, const std::string& key);

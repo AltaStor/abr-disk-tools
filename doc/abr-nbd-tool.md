@@ -187,6 +187,8 @@ abr-nbd-tool restore [options]
 | `-t`, `--target` | `PATH` | Target file or block device. **Required.** |
 | `-k`, `--key` | `KEY` | Decryption key, for a backup made with `--key`. |
 | `-f`, `--force` | — | Apply an incremental, or a chain that starts with one, onto a target that already holds its parent. |
+| `--read-threads` | `0`–`64` | Threads that fetch and decode the chain's stored blocks ahead of the restore. `0` reads each block when it is needed. Default: `8` for a chain on S3, `4` otherwise. |
+| `--read-ahead` | `0`–`256` | The most stored blocks fetched ahead at a time. Default: `16` for a chain on S3, `8` otherwise. |
 
 Plus the [storage options](#storage-options). The NBD options are refused: a
 Proxmox VE restore reads its chain through nbdkit, not through this tool.

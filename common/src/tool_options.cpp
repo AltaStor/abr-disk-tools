@@ -39,6 +39,8 @@ const Cli::LongOption Tool::kHeadLongOptions[] = {
     {"type",          Cli::Argument::Required, kOptType},
     {"json",          Cli::Argument::None,     kOptJson},
     {"parent",        Cli::Argument::Required, kOptParent},
+    {"read-threads",  Cli::Argument::Required, kOptReadThreads},
+    {"read-ahead",    Cli::Argument::Required, kOptReadAhead},
 
     {nullptr,         Cli::Argument::None,     0},
 };
@@ -133,6 +135,22 @@ bool Tool::parseSharedOptions(int argc, char* argv[], const Cli::LongOption* lon
             case kOptType: options.type = arg; break;
             case kOptJson: options.json = true; break;
             case kOptParent: options.parent = arg; break;
+            case kOptReadThreads: {
+                uint32_t count = 0;
+                if (!parseReadCount("--read-threads", arg, kMaxReadThreads, count)) {
+                    return false;
+                }
+                options.readThreads = count;
+                break;
+            }
+            case kOptReadAhead: {
+                uint32_t count = 0;
+                if (!parseReadCount("--read-ahead", arg, kMaxReadAhead, count)) {
+                    return false;
+                }
+                options.readAhead = count;
+                break;
+            }
 
             case kOptSourceNames:
                 if (!parseBackupNames(arg, options.sourceNames)) {
@@ -366,6 +384,18 @@ std::string Tool::formatRetentionTill(int64_t seconds)
                   static_cast<int>(time.hours().count()), static_cast<int>(time.minutes().count()),
                   static_cast<int>(time.seconds().count()));
     return text;
+}
+
+// A count. Digits only, so that "3x" or "-1" is refused rather than read as 3 or wrapped round.
+bool Tool::parseReadCount(const char* option, const std::string& text, uint32_t max, uint32_t& value)
+{
+    const bool digits = !text.empty() && text.size() <= 9 && text.find_first_not_of("0123456789") == std::string::npos;
+    if (!digits || std::stoul(text) > max) {
+        std::cerr << "Error: " << option << " must be a whole number from 0 to " << max << "\n";
+        return false;
+    }
+    value = static_cast<uint32_t>(std::stoul(text));
+    return true;
 }
 
 // A compression level. Digits only, so that "3x" or "-1" is refused rather

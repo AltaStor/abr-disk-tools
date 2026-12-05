@@ -45,6 +45,19 @@ std::shared_ptr<Abr::IBackupManager> Chain::openManager(const StorageOptions& st
     return pManager;
 }
 
+Abr::ChainReadOptions Chain::defaultReadOptions(const std::string& mode)
+{
+    Abr::ChainReadOptions options;
+    if (mode == "s3") {
+        options.threads = 8;
+        options.readAhead = 16;
+    } else {
+        options.threads = 4;
+        options.readAhead = 8;
+    }
+    return options;
+}
+
 // Whether the key a backup was opened with decrypts it. backuplib wraps the
 // data key with AES-CTR, which carries no integrity, so openBackup "unwraps" it
 // with any password whatever and the mistake only shows at the first data

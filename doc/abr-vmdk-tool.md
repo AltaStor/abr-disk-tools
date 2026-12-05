@@ -311,6 +311,8 @@ abr-vmdk-tool.sh restore [options]
 | `-t`, `--target` | `PATH` | Target file or block device to restore to. Required unless `--vmdk` is given. |
 | `-k`, `--key` | `KEY` | Decryption key. Required if the backup was made with `--key`; omit for an unencrypted backup. A missing or wrong key is refused before the target is opened. |
 | `-f`, `--force` | — | Apply an incremental backup, or a chain that starts with one, onto a target that already holds its parent (see below). |
+| `--read-threads` | `0`–`64` | Threads that fetch and decode the chain's stored blocks ahead of the restore. `0` reads each block when it is needed. Default: `8` for a chain on S3, `4` otherwise. |
+| `--read-ahead` | `0`–`256` | The most stored blocks fetched ahead at a time. Default: `16` for a chain on S3, `8` otherwise. |
 
 Plus the [storage options](#storage-options) and, when restoring to a VMDK,
 the [VMDK options](#vmdk-options).
@@ -385,6 +387,8 @@ abr-vmdk-tool.sh copy [options]
 | `--immutable` | `none` \| `governance` \| `compliance` | Hold the new backup under S3 Object Lock, as for [backup](#backup). |
 | `--retention` | `DAYS` | How long `--immutable` holds it, in days. |
 | `--retention-till` | `DATE` | Hold it until this moment in UTC instead, as for [backup](#backup). Mutually exclusive with `--retention`. |
+| `--read-threads` | `0`–`64` | Threads that fetch and decode the chain's stored blocks ahead of the copy. `0` reads each block when it is needed. Default: `8` for a chain on S3, `4` otherwise. |
+| `--read-ahead` | `0`–`256` | The most stored blocks fetched ahead at a time. Default: `16` for a chain on S3, `8` otherwise. |
 
 Plus the [storage options](#storage-options) for the destination, and the
 source storage options below for the chain.

@@ -9,8 +9,9 @@
 #
 # Checked: a full backup, an incremental from the bitmap, an incremental with no changes, an empty incremental from
 # the 'empty' command, an encrypted full with the key on standard input, restores of the chains with --source-names,
-# the JSON results, a backup stopped after its output reader went away, and the refusals of a missing bitmap, an
-# incremental without --nbd and NBD options on a restore.
+# with and without threads reading ahead, a copy of the chain, the JSON results, a backup stopped after its output
+# reader went away, and the refusals of a missing bitmap, an incremental without --nbd, NBD options on a restore and
+# wrong --read-threads and --read-ahead.
 #
 set -euo pipefail
 
@@ -118,6 +119,16 @@ cmp -s r-full.raw full.raw || fail "the restored full differs from the disk at t
 restore --source-names full,inc1,inc2,inc3 --target r-chain.raw > r-chain.json \
     || fail "chain restore: $(cat r-chain.json)"
 cmp -s r-chain.raw inc1.raw || fail "the restored chain differs from the disk"
+restore --source-names full,inc1,inc2,inc3 --target r-nothreads.raw --read-threads 0 > r-nothreads.json \
+    || fail "chain restore without threads: $(cat r-nothreads.json)"
+cmp -s r-nothreads.raw inc1.raw || fail "the chain restored without threads differs from the disk"
+restore --source-names full,inc1,inc2,inc3 --target r-ahead.raw --read-threads 8 --read-ahead 2 > r-ahead.json \
+    || fail "chain restore with 8 threads: $(cat r-ahead.json)"
+cmp -s r-ahead.raw inc1.raw || fail "the chain restored with 8 threads differs from the disk"
+"$tool" copy --json --folder repo --source-names full,inc1,inc2,inc3 --name merged --read-threads 2 \
+    > merged.json || fail "copy of the chain: $(cat merged.json)"
+restore --name merged --target r-merged.raw > r-merged.json || fail "restore of the copy: $(cat r-merged.json)"
+cmp -s r-merged.raw inc1.raw || fail "the copy of the chain differs from the disk"
 
 step "encrypted full with the key on standard input"
 if printf 'key=test-key-0123456789\n\n' | backup --name enc --stdin-keys > enc.json; then
@@ -164,6 +175,15 @@ if "$tool" backup --folder repo --name bad4 --source full.raw --discard 2> bad4.
     fail "--discard without --nbd succeeded"
 fi
 grep -q "go with --nbd" bad4.err || fail "--discard without --nbd message: $(cat bad4.err)"
+if restore --name full --target bad5.raw --read-threads 65 > /dev/null 2> bad5.err; then
+    fail "a restore with 65 threads succeeded"
+fi
+grep -q -- "--read-threads must be a whole number from 0 to 64" bad5.err \
+    || fail "--read-threads 65 message: $(cat bad5.err)"
+if restore --name full --target bad6.raw --read-ahead 8x > /dev/null 2> bad6.err; then
+    fail "a restore with --read-ahead 8x succeeded"
+fi
+grep -q -- "--read-ahead must be a whole number from 0 to 256" bad6.err || fail "--read-ahead 8x message: $(cat bad6.err)"
 
 if [ "$failures" -ne 0 ]; then
     echo "$failures check(s) failed"

@@ -93,9 +93,26 @@ bool Tool::copyToBackup(IDiskReader& reader, Abr::IBackup& backup, uint32_t buff
     return true;
 }
 
+namespace
+{
+    // Opens the chain for a copy that goes through the plan once, front to back: the chunks that follow are fetched
+    // and decoded ahead of it on backuplib's threads.
+    bool openDecoder(Tool::BackupChain& chain, Abr::ChainDecoder& decoder)
+    {
+        Abr::ChainReadOptions options;
+        options.mode = Abr::ChainReadMode::ReadAhead;
+        return decoder.open(chain.backups, chain.names, options);
+    }
+}
+
 bool Tool::copyChainToBackup(BackupChain& chain, const std::vector<MergedPiece>& plan, uint64_t total,
                        Abr::IBackup& backup, uint32_t bufferSize, bool linePerUpdate)
 {
+    Abr::ChainDecoder decoder;
+    if (!openDecoder(chain, decoder)) {
+        return false;
+    }
+
     ProgressPrinter progress(total, linePerUpdate);
     std::vector<uint8_t> buf(bufferSize);
 
@@ -109,10 +126,9 @@ bool Tool::copyChainToBackup(BackupChain& chain, const std::vector<MergedPiece>&
                 return false;
             }
 
-            if (!chain.backups[piece.backup]->loadDataRange(piece.range, buf.data(), count,
-                                                            piece.offset + done)) {
-                std::cerr << "Error: failed to load data range " << piece.range << " of backup '"
-                          << chain.names[piece.backup] << "'\n";
+            if (!decoder.read(piece.origOffset + done, count, buf.data())) {
+                std::cerr << "Error: failed to read " << count << " bytes at offset " << (piece.origOffset + done)
+                          << " of the chain\n";
                 return false;
             }
 
@@ -136,6 +152,11 @@ bool Tool::copyChainToBackup(BackupChain& chain, const std::vector<MergedPiece>&
 bool Tool::copyChainToDisk(BackupChain& chain, const std::vector<MergedPiece>& plan, uint64_t total,
                            IDiskWriter& writer, uint32_t bufferSize, bool linePerUpdate)
 {
+    Abr::ChainDecoder decoder;
+    if (!openDecoder(chain, decoder)) {
+        return false;
+    }
+
     ProgressPrinter progress(total, linePerUpdate);
     std::vector<uint8_t> buf(bufferSize);
 
@@ -149,10 +170,9 @@ bool Tool::copyChainToDisk(BackupChain& chain, const std::vector<MergedPiece>& p
                 return false;
             }
 
-            if (!chain.backups[piece.backup]->loadDataRange(piece.range, buf.data(), count,
-                                                            piece.offset + done)) {
-                std::cerr << "Error: failed to load data range " << piece.range << " of backup '"
-                          << chain.names[piece.backup] << "'\n";
+            if (!decoder.read(piece.origOffset + done, count, buf.data())) {
+                std::cerr << "Error: failed to read " << count << " bytes at offset " << (piece.origOffset + done)
+                          << " of the chain\n";
                 return false;
             }
 

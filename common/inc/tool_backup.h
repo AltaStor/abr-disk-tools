@@ -61,7 +61,6 @@ namespace Tool
     using Chain::openManager;
     using Chain::checkKey;
     using Chain::BackupChain;
-    using Chain::CoveredRanges;
     using Chain::MergedPiece;
     using Chain::buildCopyPlan;
     using Chain::openChain;

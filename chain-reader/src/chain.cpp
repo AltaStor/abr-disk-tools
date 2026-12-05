@@ -85,49 +85,11 @@ bool Chain::checkKey(Abr::IRestore& restore, const std::string& name, const std:
     return true;
 }
 
-// Works out where every block of the merged image comes from, without reading
-// any data: what the copy loop below then does is drive the plan.
+// Works out where every block of the merged image comes from, without reading any data: what the copy loops then do
+// is drive the plan.
 bool Chain::buildCopyPlan(BackupChain& chain, std::vector<MergedPiece>& plan, uint64_t& total)
 {
-    CoveredRanges covered;
-    std::vector<CoveredRanges::Gap> gaps;
-
-    // Newest backup first, and within it the last data range first: both are
-    // the order a restore applies them in, so the block that wins here is
-    // the one a restore of the whole chain would have left on the disk.
-    for (size_t i = chain.backups.size(); i-- > 0;) {
-        std::vector<Abr::Range> ranges;
-
-        if (!chain.backups[i]->getDataRanges(ranges)) {
-            std::cerr << "Error: failed to read the data ranges of backup '" << chain.names[i]
-                      << "'\n";
-            return false;
-        }
-
-        for (size_t j = ranges.size(); j-- > 0;) {
-            gaps.clear();
-            covered.add(ranges[j].offset, ranges[j].offset + ranges[j].length, gaps);
-
-            for (const auto& gap : gaps) {
-                MergedPiece piece = {};
-                piece.origOffset = gap.begin;
-                piece.backup = static_cast<uint32_t>(i);
-                piece.range = static_cast<uint32_t>(j);
-                piece.offset = static_cast<uint32_t>(gap.begin - ranges[j].offset);
-                piece.length = static_cast<uint32_t>(gap.end - gap.begin);
-
-                plan.push_back(piece);
-                total += piece.length;
-            }
-        }
-    }
-
-    // The destination is written front to back, the way a backup of a disk is.
-    std::sort(plan.begin(), plan.end(), [](const MergedPiece& left, const MergedPiece& right) {
-        return left.origOffset < right.origOffset;
-    });
-
-    return true;
+    return Abr::buildChainPlan(chain.backups, chain.names, plan, total);
 }
 
 // Opens the chain and checks it is one: a full backup or an incremental, then incrementals

@@ -100,14 +100,15 @@ protected:
         writeBackup("inc2", true, {{0, 4 * kKiB, 0x55}, {8 * kMiB + 32 * kKiB, 64 * kKiB, 0x66}}, key);
     }
 
-    bool openReader(Chain::ChainReader& reader, const std::vector<std::string>& names, const std::string& key = {})
+    bool openReader(Chain::ChainReader& reader, const std::vector<std::string>& names, const std::string& key = {},
+                    const Abr::ChainReadOptions& options = Abr::ChainReadOptions())
     {
         auto pManager = Chain::openManager(storage(key));
         if (!pManager) {
             return false;
         }
         auto pChain = std::make_unique<Chain::BackupChain>();
-        return Chain::openChain(*pManager, storage(key), names, *pChain) && reader.open(std::move(pChain));
+        return Chain::openChain(*pManager, storage(key), names, *pChain) && reader.open(std::move(pChain), options);
     }
 
     // Reads the whole image in pieces of the given size and compares it with the expected one.
@@ -175,15 +176,54 @@ TEST_F(ChainReaderTest, SmallReadsDecodeEachChunkOnce)
 {
     writeChain();
     Chain::ChainReader reader;
-    ASSERT_TRUE(openReader(reader, {"full", "inc1", "inc2"}));
+    Abr::ChainReadOptions options;
+    options.threads = 0;
+    ASSERT_TRUE(openReader(reader, {"full", "inc1", "inc2"}, {}, options));
 
     // The first MiB comes from three chunks: inc2's, the full's around inc1's, and inc1's. The full's is needed
-    // again after inc1's, and its cache entry still holds it.
+    // again after inc1's, and the reader still holds it. Without threads nothing is fetched ahead.
     std::vector<uint8_t> buffer(4 * kKiB);
     for (uint64_t offset = 0; offset < 1 * kMiB; offset += buffer.size()) {
         ASSERT_TRUE(reader.read(offset, static_cast<uint32_t>(buffer.size()), buffer.data()));
     }
     EXPECT_EQ(3u, reader.chunkLoads());
+}
+
+TEST_F(ChainReaderTest, ReadAheadDecodesEveryChunkOfTheChainOnce)
+{
+    writeChain();
+    Chain::ChainReader reader;
+    ASSERT_TRUE(openReader(reader, {"full", "inc1", "inc2"}));
+
+    // Six chunks, two from each backup, read in small steps from start to end.
+    expectImage(reader, 4 * kKiB);
+    const Abr::ChainReadStats stats = reader.stats();
+    EXPECT_EQ(6u, stats.chunkLoads);
+    EXPECT_EQ(0u, stats.prefetchUnused);
+}
+
+TEST_F(ChainReaderTest, BlockCacheServesRandomReads)
+{
+    writeChain();
+    Chain::ChainReader reader;
+    Abr::ChainReadOptions options;
+    options.mode = Abr::ChainReadMode::BlockCache;
+    ASSERT_TRUE(openReader(reader, {"full", "inc1", "inc2"}, {}, options));
+
+    // Reads back and forth over the pieces, the gaps and the end, twice: each of the six chunks is decoded once.
+    const std::vector<std::pair<uint64_t, uint32_t>> reads = {
+        {16 * kMiB, 4096}, {0, 8192}, {8 * kMiB + 60 * kKiB, 8192}, {600 * kKiB, 100 * 1024}, {kImageSize - 4096, 4096},
+        {8 * kMiB, 4096}, {4 * kKiB - 1, 2}, {1 * kMiB - 100, 200},
+    };
+    for (int pass = 0; pass < 2; ++pass) {
+        for (const auto& [offset, length] : reads) {
+            std::vector<uint8_t> buffer(length, 0xee);
+            ASSERT_TRUE(reader.read(offset, length, buffer.data()));
+            EXPECT_EQ(0, std::memcmp(buffer.data(), m_image.data() + offset, length))
+                << "read of " << length << " bytes at " << offset;
+        }
+    }
+    EXPECT_EQ(6u, reader.chunkLoads());
 }
 
 TEST_F(ChainReaderTest, EncryptedChainNeedsItsKey)

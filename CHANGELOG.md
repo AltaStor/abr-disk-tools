@@ -89,10 +89,23 @@ cherry-pick.
   They are now zero. Restores were not affected, and backups written before
   are read as they are.
 
+- `abr-vmdk-tool --api soap` without `--thumbprint` accepted a certificate
+  that any trusted CA had issued, for whatever host. It now also requires the
+  certificate to name the host it connects to, as an IP address or a DNS
+  name, and a failed handshake says why, such as "IP address mismatch". On
+  Linux it finds the trusted CAs where Debian/Ubuntu, RHEL/Fedora and SUSE
+  keep them, or where `SSL_CERT_FILE` and `SSL_CERT_DIR` say, rather than
+  only where the OpenSSL it was built with looks. A `--thumbprint` still
+  replaces both checks.
+
 ### Changed
 
 - The `tmpDirectory` of the tool's own VDDK configuration is written in double quotes, as VMware's guide writes it, so
   that a `#` in the directory is not read as a comment.
+
+- A restore with `--api soap` compresses the VMDK stream it uploads on up to
+  8 threads, and on Windows an HTTPS connection is no longer held to about
+  45 MiB/s.
 
 ## [v26.11] - 2026-11-26
 

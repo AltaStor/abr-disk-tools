@@ -124,7 +124,11 @@ Common to every build:
   configure
 - `libcrc32c`, installed on the system or resolvable through vcpkg
 - system development packages: `libssl-dev`, `libcurl4-openssl-dev`,
-  `libc-ares-dev`, `zlib1g-dev`, `libzstd-dev`
+  `libc-ares-dev`, `zlib1g-dev`, `libzstd-dev`. Every Linux binary loads
+  OpenSSL, curl and zlib from the system: vcpkg builds the AWS SDK against them
+  in place of its own copies, through the ports in
+  [cmake/system-ports](cmake/system-ports), so their security fixes reach the
+  tools with the system's updates
 - for `abr-nbd-tool`, libnbd 1.18 or later, found through `pkg-config` (`libnbd-dev`
   on Debian 13 and Ubuntu). Without it the tool is left out of a build that does not
   ask for it by name. Its end-to-end test needs `qemu-utils` (`qemu-img`, `qemu-io`,
@@ -201,6 +205,7 @@ What the configure settles by itself, before anything else
 | Compiler | MinGW-w64 ([cmake/mingw-w64-x86_64.cmake](cmake/mingw-w64-x86_64.cmake)) for `windows-cross`; the host's own otherwise |
 | `CMAKE_TOOLCHAIN_FILE` | vcpkg's, from `$VCPKG_ROOT` or `~/vcpkg`, with the compiler toolchain chainloaded behind it |
 | `VCPKG_TARGET_TRIPLET` | `x64-mingw-static` for MinGW, `x64-windows-static` for MSVC, vcpkg's default on Linux |
+| `VCPKG_OVERLAY_PORTS` | [cmake/system-ports](cmake/system-ports) for Linux, after any the caller names |
 | `CMAKE_BUILD_TYPE` | `Debug` |
 
 Both Windows triplets are static, so nothing but Windows DLLs ends up beside

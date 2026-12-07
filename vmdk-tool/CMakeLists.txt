@@ -63,10 +63,6 @@ target_link_libraries(
         ${AWS_S3_LINK_TARGETS}
         crc32c
         zstd
-        ssl
-        crypto
-        curl
-        z
         cares
         dl
         Threads::Threads

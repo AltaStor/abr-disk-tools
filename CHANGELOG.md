@@ -104,6 +104,13 @@ cherry-pick.
 
 ### Changed
 
+- On Linux, `abr-vmdk-tool`, `abr-nbd-tool` and `nbdkit-abr-plugin` load
+  OpenSSL, curl and zlib from the system, so that their security fixes come with
+  the system's updates. vcpkg builds the AWS SDK against them in place of its
+  own static copies, which `abr-nbd-tool` and `nbdkit-abr-plugin` carried until
+  now; `abr-vmdk-tool` linked the system's before them, and no longer needs to.
+  The configure refuses a Linux build where vcpkg built any of them.
+
 - The `tmpDirectory` of the tool's own VDDK configuration is written in double quotes, as VMware's guide writes it, so
   that a `#` in the directory is not read as a comment.
 

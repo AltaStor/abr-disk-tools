@@ -13,9 +13,10 @@ It runs on Linux. The build is described in the
 or later is installed (`nbdkit-plugin-dev`), as
 `build-linux/lib/nbdkit-abr-plugin.so`. backuplib and the AWS SDK are linked
 into it, so on the machine it runs on it needs only nbdkit and the shared
-libraries every Proxmox VE node has: libstdc++, OpenSSL (`libssl3`), zlib and
-zstd. It exports nothing but nbdkit's entry point, so what it carries cannot
-clash with anything else in the process.
+libraries every Proxmox VE node has: libstdc++, OpenSSL, curl, zlib and zstd.
+Their security fixes come with the system's updates. It exports nothing but
+nbdkit's entry point, so what it carries cannot clash with anything else in the
+process.
 
 The reference is [doc/nbdkit-abr-plugin.md](../doc/nbdkit-abr-plugin.md).
 

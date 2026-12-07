@@ -127,28 +127,10 @@ if(NOT EXISTS "${VDDK_LIBRARY}")
     )
 endif()
 
-# vsphere-soap-lib, the SOAP API's library, finds OpenSSL and zlib with find_package, which
-# under vcpkg takes the static copies vcpkg installs for the AWS SDK. Linked into the binary,
-# a static OpenSSL then answers the VDDK's own TLS calls next to the system's shared one,
-# and the two mixed crash the first VDDK connection. The tool links the system's (ssl, crypto
-# and z in vmdk-tool/CMakeLists.txt), so find_package is pointed at those: the system paths
-# searched as they are, not re-rooted into vcpkg's tree.
-find_path(ABR_SYSTEM_OPENSSL_INCLUDE_DIR openssl/ssl.h NO_CMAKE_PATH NO_CMAKE_ENVIRONMENT_PATH NO_CMAKE_FIND_ROOT_PATH)
-find_library(ABR_SYSTEM_SSL_LIBRARY ssl NO_CMAKE_PATH NO_CMAKE_ENVIRONMENT_PATH NO_CMAKE_FIND_ROOT_PATH)
-find_library(ABR_SYSTEM_CRYPTO_LIBRARY crypto NO_CMAKE_PATH NO_CMAKE_ENVIRONMENT_PATH NO_CMAKE_FIND_ROOT_PATH)
-find_path(ABR_SYSTEM_ZLIB_INCLUDE_DIR zlib.h NO_CMAKE_PATH NO_CMAKE_ENVIRONMENT_PATH NO_CMAKE_FIND_ROOT_PATH)
-find_library(ABR_SYSTEM_ZLIB_LIBRARY z NO_CMAKE_PATH NO_CMAKE_ENVIRONMENT_PATH NO_CMAKE_FIND_ROOT_PATH)
-if(ABR_SYSTEM_OPENSSL_INCLUDE_DIR AND ABR_SYSTEM_SSL_LIBRARY AND ABR_SYSTEM_CRYPTO_LIBRARY)
-    set(OPENSSL_INCLUDE_DIR "${ABR_SYSTEM_OPENSSL_INCLUDE_DIR}" CACHE PATH "" FORCE)
-    set(OPENSSL_SSL_LIBRARY "${ABR_SYSTEM_SSL_LIBRARY}" CACHE FILEPATH "" FORCE)
-    set(OPENSSL_CRYPTO_LIBRARY "${ABR_SYSTEM_CRYPTO_LIBRARY}" CACHE FILEPATH "" FORCE)
-endif()
-if(ABR_SYSTEM_ZLIB_INCLUDE_DIR AND ABR_SYSTEM_ZLIB_LIBRARY)
-    set(ZLIB_INCLUDE_DIR "${ABR_SYSTEM_ZLIB_INCLUDE_DIR}" CACHE PATH "" FORCE)
-    set(ZLIB_LIBRARY "${ABR_SYSTEM_ZLIB_LIBRARY}" CACHE FILEPATH "" FORCE)
-    set(ZLIB_LIBRARY_RELEASE "${ABR_SYSTEM_ZLIB_LIBRARY}" CACHE FILEPATH "" FORCE)
-    set(ZLIB_LIBRARY_DEBUG "${ABR_SYSTEM_ZLIB_LIBRARY}" CACHE FILEPATH "" FORCE)
-endif()
+# vsphere-soap-lib, the SOAP API's library, finds OpenSSL and zlib with find_package, and on Linux finds the system's:
+# vcpkg installs no copy of its own there (cmake/select-toolchain.cmake). This tool needs that beyond the updates.
+# A static OpenSSL linked into it would answer the VDDK's own TLS calls next to the system's shared one, and the two
+# mixed crash the first VDDK connection.
 
 # The tool reaches VMware through the VDDK, the vSphere SOAP API, or both: abr-disk-lib
 # builds each by its own AUTO reading (the VDDK where its headers are, SOAP where its

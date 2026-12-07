@@ -12,7 +12,7 @@
 #   windows         Windows, natively (MSVC, or MinGW in an MSYS2 shell)
 #   windows-cross   Windows, from any other host, with MinGW-w64
 #
-# Three decisions follow from it, each skipped when the caller already made it:
+# Four decisions follow from it, each skipped when the caller already made it:
 #
 #   1. The compiler: the host's own, or MinGW-w64 for a cross build.
 #   2. vcpkg, which builds the AWS SDK and the rest of vcpkg.json for the
@@ -22,6 +22,8 @@
 #   3. The vcpkg triplet. For Windows, static libraries throughout, so that
 #      each tool is one self-contained .exe that can be copied onto a host.
 #      For Linux, vcpkg's own default.
+#   4. For Linux, OpenSSL, curl and zlib from the system: vcpkg builds the AWS
+#      SDK against them instead of its own static copies.
 
 set(ABR_TARGET "auto" CACHE STRING "What to build for: auto, linux, windows or windows-cross")
 set_property(CACHE ABR_TARGET PROPERTY STRINGS auto linux windows windows-cross)
@@ -142,3 +144,26 @@ endif()
 # ever replaces that one triplet, so naming it for every build changes nothing
 # for the others.
 set(VCPKG_OVERLAY_TRIPLETS "${CMAKE_CURRENT_LIST_DIR}/triplets" CACHE STRING "vcpkg overlay triplets")
+
+# 4. A Linux binary loads OpenSSL, curl and zlib as the system's shared libraries, so that their security fixes reach
+# it with the system's updates. The ports in system-ports stand in for vcpkg's own and build nothing: the AWS SDK and
+# s2n are compiled against the system's headers and linked with its libraries.
+# The target is Linux when the triplet says so, or, with no triplet named, when the host is Linux and no compiler
+# toolchain is set. A cross build to Linux names its triplet, such as arm64-linux.
+# A caller's own overlay ports are kept, and come first.
+set(_abr_linux_target FALSE)
+if(DEFINED VCPKG_TARGET_TRIPLET)
+    if(VCPKG_TARGET_TRIPLET MATCHES "linux")
+        set(_abr_linux_target TRUE)
+    endif()
+elseif(CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux" AND NOT _abr_compiler_toolchain AND NOT VCPKG_CHAINLOAD_TOOLCHAIN_FILE)
+    set(_abr_linux_target TRUE)
+endif()
+
+if(_abr_linux_target)
+    set(_abr_overlay_ports ${VCPKG_OVERLAY_PORTS})
+    if(NOT "${CMAKE_CURRENT_LIST_DIR}/system-ports" IN_LIST _abr_overlay_ports)
+        list(APPEND _abr_overlay_ports "${CMAKE_CURRENT_LIST_DIR}/system-ports")
+        set(VCPKG_OVERLAY_PORTS "${_abr_overlay_ports}" CACHE STRING "vcpkg overlay ports" FORCE)
+    endif()
+endif()

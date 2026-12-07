@@ -142,6 +142,19 @@ if(NOT AWSSDK_FOUND)
     )
 endif()
 
+# A Linux binary takes OpenSSL, curl and zlib from the system (cmake/select-toolchain.cmake).
+# A static copy that vcpkg built would be linked in instead, and the system's updates would never reach it.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND DEFINED VCPKG_INSTALLED_DIR)
+    foreach(_abr_library IN ITEMS libssl.a libcrypto.a libcurl.a libz.a)
+        if(EXISTS "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/lib/${_abr_library}")
+            message(FATAL_ERROR
+                "vcpkg built ${_abr_library} for ${VCPKG_TARGET_TRIPLET}, so the overlay ports in cmake/system-ports "
+                "were not used. Name a Linux triplet with -DVCPKG_TARGET_TRIPLET=, or give "
+                "-DVCPKG_OVERLAY_PORTS=${CMAKE_SOURCE_DIR}/cmake/system-ports, in a fresh build directory.")
+        endif()
+    endforeach()
+endif()
+
 # MinGW spells the Windows import libraries in lower case, and a Linux file
 # system tells libUserenv.a from libuserenv.a, but the AWS SDK asks the linker
 # for Userenv and Wininet by their Windows SDK names. Each name gets a one-line

@@ -1,0 +1,6 @@
+{
+  "name": "zlib",
+  "version-string": "system",
+  "description": "zlib of the system, not built by vcpkg (zlib1g-dev on Debian)",
+  "supports": "linux"
+}

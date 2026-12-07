@@ -1,0 +1,6 @@
+{
+  "name": "openssl",
+  "version-string": "system",
+  "description": "OpenSSL of the system, not built by vcpkg (libssl-dev on Debian)",
+  "supports": "linux"
+}

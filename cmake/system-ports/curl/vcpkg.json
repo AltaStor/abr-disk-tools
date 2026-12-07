@@ -1,0 +1,14 @@
+{
+  "name": "curl",
+  "version-string": "system",
+  "description": "curl of the system, not built by vcpkg (libcurl4-openssl-dev on Debian)",
+  "supports": "linux",
+  "features": {
+    "openssl": {
+      "description": "The system's curl, which Debian's libcurl4-openssl-dev builds with OpenSSL"
+    },
+    "ssl": {
+      "description": "The system's curl, which Debian's libcurl4-openssl-dev builds with OpenSSL"
+    }
+  }
+}

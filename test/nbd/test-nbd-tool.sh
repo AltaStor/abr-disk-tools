@@ -12,6 +12,7 @@
 # with and without threads reading ahead, a copy of the chain, the JSON results, a backup stopped after its output
 # reader went away, and the refusals of a missing bitmap, an incremental without --nbd, NBD options on a restore and
 # wrong --read-threads and --read-ahead.
+# Also 'info --recursive' and 'meta_load --recursive', with a blob that cannot be read among the others.
 #
 set -euo pipefail
 
@@ -33,6 +34,13 @@ trap cleanup EXIT
 # A field of a --json result. Progress lines come first, so the document starts at the first "{".
 json() {
     python3 -c "import json, sys; t = open(sys.argv[1]).read(); d = json.loads(t[t.index('{'):]); print(eval(sys.argv[2]))" "$@"
+}
+
+# A value computed from the lines of a --recursive --target file, which e holds by name.
+entries() {
+    python3 -c "import json, sys
+e = {d['name']: d for d in map(json.loads, open(sys.argv[1]))}
+print(eval(sys.argv[2]))" "$@"
 }
 
 # Stops the daemon, so that the image is consistent and qemu-io can change it, and starts it again.
@@ -184,6 +192,49 @@ if restore --name full --target bad6.raw --read-ahead 8x > /dev/null 2> bad6.err
     fail "a restore with --read-ahead 8x succeeded"
 fi
 grep -q -- "--read-ahead must be a whole number from 0 to 256" bad6.err || fail "--read-ahead 8x message: $(cat bad6.err)"
+
+step "the info of every backup in one run"
+"$tool" info --json --recursive --folder repo --target info.jsonl > info.json || fail "info: $(cat info.json)"
+names=$(entries info.jsonl 'sorted(e)')
+[ "$names" = "['enc', 'full', 'inc1', 'inc2', 'inc3', 'merged']" ] || fail "info names: $names"
+[ "$(json info.json 'd["read"]')" = 6 ] || fail "info read: $(cat info.json)"
+[ "$(entries info.jsonl 'e["full"]["sectors"]')" = "$(json full.json 'd["sectors"]')" ] || fail "info sectors"
+[ "$(entries info.jsonl 'e["inc1"]["kind"]')" = incremental ] || fail "info kind of inc1"
+[ "$(entries info.jsonl 'e["enc"]["encryption"]')" = AES-256-GCM ] || fail "info of the encrypted backup"
+"$tool" info --recursive --folder repo --name inc1 > info-one.jsonl || fail "info of the backups called inc1"
+[ "$(entries info-one.jsonl 'sorted(e)')" = "['inc1']" ] || fail "info --name: $(cat info-one.jsonl)"
+
+step "the metadata of every folder in one run"
+for session in s1 s2; do
+    printf '{"session": "%s"}' "$session" \
+        | "$tool" meta_save --folder repo --path "job/vm/$session" --name manifest > /dev/null
+done
+printf 'other' | "$tool" meta_save --folder repo --path job/vm/s1 --name notes > /dev/null
+"$tool" meta_load --json --recursive --folder repo --name manifest --target manifests.jsonl > manifests.json \
+    || fail "meta_load: $(cat manifests.json)"
+[ "$(json manifests.json 'd["read"]')" = 2 ] || fail "meta_load read: $(cat manifests.json)"
+names=$(entries manifests.jsonl 'sorted(e)')
+[ "$names" = "['job/vm/s1/manifest', 'job/vm/s2/manifest']" ] || fail "meta_load names: $names"
+[ "$(entries manifests.jsonl 'e["job/vm/s2/manifest"]["metadata"]')" = '{"session": "s2"}' ] || fail "meta_load blob"
+"$tool" meta_load --recursive --folder repo --path job --name manifest --read-threads 0 > below.jsonl \
+    || fail "meta_load below a path"
+[ "$(entries below.jsonl 'sorted(e)')" = "['vm/s1/manifest', 'vm/s2/manifest']" ] || fail "names below a path"
+if "$tool" meta_load --json --recursive --folder repo --name manifest > refused.json 2> refused.err; then
+    fail "meta_load --recursive --json without --target succeeded"
+fi
+grep -q "requires --target" refused.err || fail "missing --target message: $(cat refused.err)"
+
+# One blob that cannot be read has its own line and fails none of the others. Root reads every file.
+if [ "$(id -u)" -ne 0 ]; then
+    chmod 000 repo/job/vm/s2/manifest.abrm
+    "$tool" meta_load --json --recursive --folder repo --name manifest --target denied.jsonl > denied.json \
+        2> denied.err || fail "meta_load with an unreadable blob: $(cat denied.json)"
+    [ "$(json denied.json '(d["read"], d["failed"])')" = "(1, 1)" ] || fail "counts: $(cat denied.json)"
+    [ "$(entries denied.jsonl 'e["job/vm/s2/manifest"]["status"]')" = error ] || fail "unreadable status"
+    entries denied.jsonl 'e["job/vm/s2/manifest"]["error"]' | grep -q "Permission denied" \
+        || fail "unreadable reason: $(cat denied.jsonl)"
+    chmod 600 repo/job/vm/s2/manifest.abrm
+fi
 
 if [ "$failures" -ne 0 ]; then
     echo "$failures check(s) failed"

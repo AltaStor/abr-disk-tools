@@ -164,7 +164,13 @@ void Tool::printInfoHelp(const std::string& programName)
               << "  -h, --help              Show this help message\n"
               << "      --json              Print the command result to stdout as JSON\n"
               << "  -n, --name NAME         Backup name; without it the storage folder's\n"
-              << "                          own info is reported (optional)\n\n";
+              << "                          own info is reported (optional)\n"
+              << "      --recursive         Report every backup in every folder under --path,\n"
+              << "                          or those called --name, one JSON line each\n"
+              << "  -t, --target PATH       File to write those lines to ('-' or omitted writes\n"
+              << "                          to standard output, not with --json)\n"
+              << "      --read-threads NUM  Backups read at a time with --recursive, 0-" << kMaxReadThreads << "\n"
+              << "                          (default: 8 on S3, 4 otherwise)\n\n";
     printStorageOptions();
 }
 
@@ -236,6 +242,11 @@ void Tool::printMetaLoadHelp(const std::string& programName)
               << "      --json              Print the command result to stdout as JSON\n"
               << "  -n, --name NAME         Backup name (required)\n"
               << "  -t, --target PATH       File to write the metadata to ('-' or omitted\n"
-              << "                          writes to standard output)\n\n";
+              << "                          writes to standard output)\n"
+              << "      --recursive         Read the metadata called --name in every folder under\n"
+              << "                          --path, one JSON line each in --target (not to\n"
+              << "                          standard output with --json)\n"
+              << "      --read-threads NUM  Names read at a time with --recursive, 0-" << kMaxReadThreads << "\n"
+              << "                          (default: 8 on S3, 4 otherwise)\n\n";
     printStorageOptions();
 }

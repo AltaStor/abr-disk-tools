@@ -19,6 +19,17 @@ cherry-pick.
   through the tool on file and S3 storage alike. A folder that cannot be read
   fails the listing and is named in the error.
 
+- `meta_load --recursive` and `info --recursive`, in every tool: one run reads
+  the metadata called `--name` in every folder under `--path`, or what `info`
+  says of every backup there, several at a time (`--read-threads`, 8 on S3 and
+  4 otherwise). Each name gets one JSON line in `--target`, and one that cannot
+  be read has a line with the reason without failing the others. A backup is
+  read from its index header alone, so its records stay unread. On the lab S3
+  storage 40 manifests took 0.7 s this way, and 11 s with a process each.
+
+- `info` of a backup held immutable also reports `retention_till`, the moment
+  the hold ends.
+
 - `meta_load` tells a name that holds no blob from a blob that cannot be read:
   `no metadata is stored under '<location>'`, with `"not_found": true` in the
   `--json` error document.

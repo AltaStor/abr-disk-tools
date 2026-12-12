@@ -6,7 +6,11 @@
 #pragma once
 
 #include <iostream>
+#include <map>
+#include <mutex>
+#include <sstream>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "abr_backup.h"
@@ -32,10 +36,37 @@ namespace Tool
 
     std::string jsonEscape(const std::string& value);
 
+    // The fields of one flat JSON object, which each kind of document writes out its own way
+    class JsonFields
+    {
+    public:
+        virtual ~JsonFields() = default;
+
+        void addString(const std::string& name, const std::string& value)
+        {
+            add(name, '"' + jsonEscape(value) + '"');
+        }
+
+        void addNumber(const std::string& name, uint64_t value) { add(name, std::to_string(value)); }
+
+        void addReal(const std::string& name, double value)
+        {
+            std::ostringstream text;
+            text << value;
+            add(name, text.str());
+        }
+
+        void addBool(const std::string& name, bool value) { add(name, value ? "true" : "false"); }
+
+    protected:
+        // value is the field's value as JSON
+        virtual void add(const std::string& name, const std::string& value) = 0;
+    };
+
     // Writes one flat JSON object to stdout, a field per line and as the fields are
     // added; the closing brace goes out when it is destroyed, so nothing else may
     // be written to stdout while one is alive.
-    class JsonObject
+    class JsonObject : public JsonFields
     {
     public:
         JsonObject(const std::string& command, const std::string& status)
@@ -46,21 +77,10 @@ namespace Tool
             addString("status", status);
         }
 
-        ~JsonObject() { std::cout << "\n}\n" << std::flush; }
+        ~JsonObject() override { std::cout << "\n}\n" << std::flush; }
 
         JsonObject(const JsonObject&) = delete;
         JsonObject& operator=(const JsonObject&) = delete;
-
-        void addString(const std::string& name, const std::string& value)
-        {
-            key(name) << '"' << jsonEscape(value) << '"';
-        }
-
-        void addNumber(const std::string& name, uint64_t value) { key(name) << value; }
-
-        void addReal(const std::string& name, double value) { key(name) << value; }
-
-        void addBool(const std::string& name, bool value) { key(name) << (value ? "true" : "false"); }
 
         void addStrings(const std::string& name, const std::vector<std::string>& values)
         {
@@ -77,6 +97,9 @@ namespace Tool
             out << "\n  ]";
         }
 
+    protected:
+        void add(const std::string& name, const std::string& value) override { key(name) << value; }
+
     private:
         std::ostream& key(const std::string& name)
         {
@@ -88,8 +111,32 @@ namespace Tool
         bool m_empty = true;
     };
 
+    // One flat JSON object on a single line, for a file that holds one entry per line
+    class JsonLine : public JsonFields
+    {
+    public:
+        // Adds the fields of another line after these
+        void append(const JsonLine& other)
+        {
+            if (!other.m_fields.empty()) {
+                m_fields += (m_fields.empty() ? "" : ",") + other.m_fields;
+            }
+        }
+
+        std::string text() const { return "{" + m_fields + "}"; }
+
+    protected:
+        void add(const std::string& name, const std::string& value) override
+        {
+            m_fields += (m_fields.empty() ? "\"" : ",\"") + jsonEscape(name) + "\":" + value;
+        }
+
+    private:
+        std::string m_fields;
+    };
+
     // The block of backup properties that 'backup' and 'info' both report.
-    void addBackupInfo(JsonObject& json, const Abr::BackupInfo& info);
+    void addBackupInfo(JsonFields& json, const Abr::BackupInfo& info);
 
     // What restore applied: the backup and its name, or the storage and the chain read from it,
     // reported the way 'copy' reports its chain.
@@ -101,7 +148,7 @@ namespace Tool
     // The immutability a stored backup is actually held under. The storage
     // reports it when the backup is opened, since the backup itself keeps no
     // record of it.
-    void addBackupImmutability(JsonObject& json, const Abr::BackupInfo& info,
+    void addBackupImmutability(JsonFields& json, const Abr::BackupInfo& info,
                                const Abr::BackupFolderInfo& folder);
 
     std::string backupImmutability(const Abr::BackupInfo& info);
@@ -118,6 +165,8 @@ namespace Tool
     // Every diagnostic in the tool and in the disk layers under it goes to std::cerr
     // behind an "Error: " prefix; this filter keeps the first such line while passing
     // everything -- warnings and the disk layers' notes included -- on to the real stderr.
+    // Several threads may write at once: each one's lines are put together apart from the others',
+    // so a thread can also ask for the last line it wrote.
     class ErrorCollector : public std::streambuf
     {
     public:
@@ -131,7 +180,26 @@ namespace Tool
         ErrorCollector(const ErrorCollector&) = delete;
         ErrorCollector& operator=(const ErrorCollector&) = delete;
 
-        const std::string& firstError() const { return m_firstError; }
+        std::string firstError() const
+        {
+            std::lock_guard<std::mutex> lock(m_mutex);
+            return m_firstError;
+        }
+
+        // Forgets the calling thread's last line, ahead of a step whose own error is asked for
+        void clearLastLine()
+        {
+            std::lock_guard<std::mutex> lock(m_mutex);
+            m_lines[std::this_thread::get_id()].last.clear();
+        }
+
+        // The last line the calling thread completed, without its "Error: " prefix
+        std::string lastLine() const
+        {
+            std::lock_guard<std::mutex> lock(m_mutex);
+            const auto found = m_lines.find(std::this_thread::get_id());
+            return found == m_lines.end() ? std::string() : found->second.last;
+        }
 
     protected:
         int overflow(int ch) override
@@ -140,31 +208,47 @@ namespace Tool
                 return traits_type::not_eof(ch);
             }
 
+            std::lock_guard<std::mutex> lock(m_mutex);
             char c = traits_type::to_char_type(ch);
+            Line& line = m_lines[std::this_thread::get_id()];
             if (c == '\n') {
-                takeLine();
+                takeLine(line);
             } else {
-                m_line += c;
+                line.current += c;
             }
             return m_pTarget->sputc(c);
         }
 
-        int sync() override { return m_pTarget->pubsync(); }
+        int sync() override
+        {
+            std::lock_guard<std::mutex> lock(m_mutex);
+            return m_pTarget->pubsync();
+        }
 
     private:
-        void takeLine()
+        struct Line {
+            std::string current;
+            std::string last;
+        };
+
+        void takeLine(Line& line)
         {
             static const std::string kPrefix = "Error: ";
+            const bool error = line.current.compare(0, kPrefix.size(), kPrefix) == 0;
 
-            if (m_firstError.empty() && m_line.compare(0, kPrefix.size(), kPrefix) == 0) {
-                m_firstError = m_line.substr(kPrefix.size());
+            if (!line.current.empty()) {
+                line.last = error ? line.current.substr(kPrefix.size()) : line.current;
             }
-            m_line.clear();
+            if (m_firstError.empty() && error) {
+                m_firstError = line.last;
+            }
+            line.current.clear();
         }
 
         std::ostream& m_stream;
         std::streambuf* m_pTarget;
-        std::string m_line;
+        mutable std::mutex m_mutex;
+        std::map<std::thread::id, Line> m_lines;
         std::string m_firstError;
     };
 

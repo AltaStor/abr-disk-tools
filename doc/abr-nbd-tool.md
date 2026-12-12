@@ -204,7 +204,9 @@ $ abr-nbd-tool restore --folder repo --path vm-101 \
 
 `copy`, `empty`, `list`, `info`, `verify`, `remove`, `retention`, `meta_save`
 and `meta_load` work on the repository alone and behave exactly as in the other
-tools: see [Commands](abr-vmdk-tool.md#copy) in the abr-vmdk-tool manual.
+tools: see [Commands](abr-vmdk-tool.md#copy) in the abr-vmdk-tool manual, and
+[every name in one run](abr-vmdk-tool.md#every-name-in-one-run) for
+`info --recursive` and `meta_load --recursive`.
 
 ## JSON output
 

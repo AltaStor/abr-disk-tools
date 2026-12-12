@@ -580,6 +580,9 @@ abr-vhdx-tool.exe info [options]
 | Option | Argument | Meaning |
 | --- | --- | --- |
 | `-n`, `--name` | `NAME` | Backup name. Optional: omitted, `info` reports the storage folder's own properties instead of a specific backup. |
+| `--recursive` | | Report every backup in every folder under `--path`, one JSON line each in `--target`, as [abr-vmdk-tool](abr-vmdk-tool.md#every-name-in-one-run) does. |
+| `-t`, `--target` | `PATH` | File for the lines of `--recursive`. `-` or omitted writes to standard output. |
+| `--read-threads` | `NUM` | Backups read at a time with `--recursive`, 0-64. Default: 8 on S3, 4 otherwise. |
 
 Plus the [storage options](#storage-options).
 
@@ -762,6 +765,8 @@ abr-vhdx-tool.exe meta_load [options]
 | --- | --- | --- |
 | `-n`, `--name` | `NAME` | Backup name. **Required.** |
 | `-t`, `--target` | `PATH` | File to write the metadata to. `-` or omitted writes to standard output. |
+| `--recursive` | | Read the blob called `--name` in every folder under `--path`, one JSON line each in `--target`, as [abr-vmdk-tool](abr-vmdk-tool.md#every-name-in-one-run) does. |
+| `--read-threads` | `NUM` | Names read at a time with `--recursive`, 0-64. Default: 8 on S3, 4 otherwise. |
 
 Plus the [storage options](#storage-options).
 

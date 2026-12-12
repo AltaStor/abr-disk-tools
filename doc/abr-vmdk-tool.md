@@ -67,6 +67,7 @@ full version of the package it came in (`26.11~pre+31.g6a11c8981539`, say), or
   - [retention](#retention)
   - [meta_save](#meta_save)
   - [meta_load](#meta_load)
+  - [Every name in one run](#every-name-in-one-run)
 - [JSON output](#json-output)
 - [Exit status](#exit-status)
 - [Signals](#signals)
@@ -582,6 +583,9 @@ abr-vmdk-tool.sh info [options]
 | Option | Argument | Meaning |
 | --- | --- | --- |
 | `-n`, `--name` | `NAME` | Backup name. Optional: omitted, `info` reports the storage folder's own properties instead of a specific backup. |
+| `--recursive` | | Report every backup in every folder under `--path`, or with `--name` those of that name. See [every name in one run](#every-name-in-one-run). |
+| `-t`, `--target` | `PATH` | File for the lines of `--recursive`. `-` or omitted writes to standard output. |
+| `--read-threads` | `NUM` | Backups read at a time with `--recursive`, 0-64. Default: 8 on S3, 4 otherwise. |
 
 Plus the [storage options](#storage-options).
 
@@ -797,6 +801,8 @@ abr-vmdk-tool.sh meta_load [options]
 | --- | --- | --- |
 | `-n`, `--name` | `NAME` | Backup name. **Required.** |
 | `-t`, `--target` | `PATH` | File to write the metadata to. `-` or omitted writes to standard output. |
+| `--recursive` | | Read the blob called `--name` in every folder under `--path`. See [every name in one run](#every-name-in-one-run). |
+| `--read-threads` | `NUM` | Names read at a time with `--recursive`, 0-64. Default: 8 on S3, 4 otherwise. |
 
 Plus the [storage options](#storage-options).
 
@@ -815,6 +821,39 @@ nothing else is printed around it, so the output can be piped or redirected
 directly. Under `--json`, the blob instead comes back as a `metadata` string
 field of the result document (see below), since raw metadata on stdout would
 otherwise collide with the JSON document.
+
+### Every name in one run
+
+`meta_load --recursive` and `info --recursive` read every name under `--path`,
+in its subfolders too, in one process, so that reading a whole repository does
+not start a process and open a connection for each name. `--target` gets one
+line of JSON for each name, in the order the reads end. The names are relative
+to `--path` and only ever written into the lines, never made into local paths.
+
+```
+$ abr-vmdk-tool.sh meta_load --recursive --folder /srv/backups --name manifest --target manifests.jsonl
+Read 2 of 2 name(s) in '/srv/backups' into 'manifests.jsonl'
+$ cat manifests.jsonl
+{"name":"job/vm/s1/manifest","status":"ok","metadata":"{\"session\": \"s1\"}"}
+{"name":"job/vm/s2/manifest","status":"not_found"}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `name` | The name, with its folders joined by `/`. |
+| `status` | `ok`; `error` with the reason under `error`; or, for `meta_load`, `not_found` when the blob went away after the listing. |
+| `metadata` | `meta_load`: the blob, as a string. |
+| `kind`, `sectors`, `sector_size`, ... | `info`: the fields `info` of one backup reports, immutability included. |
+
+A name that cannot be read does not fail the command, which exits with 1 only
+when the names cannot be listed or `--target` cannot be written. `info` reads
+each backup's index header and leaves its records unread; `verify` is what
+checks a backup.
+
+With `--target`, `NN%` progress lines go to standard output, followed by a
+summary, or under `--json` by a result document with `count`, `read`,
+`not_found` and `failed`. Without it the lines themselves are standard output,
+which `--json` therefore refuses.
 
 ## JSON output
 

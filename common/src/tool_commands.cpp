@@ -17,6 +17,7 @@
 
 #include "plat.h"
 #include "tool_backup.h"
+#include "tool_entries.h"
 #include "tool_json.h"
 
 // Abr::AwsSdkGuard and Abr::immutabilityModeName live here.
@@ -417,6 +418,9 @@ int Tool::runInfo(const std::string& programName, int argc, char* argv[])
     if (!checkStorageOptions(options.storage)) {
         return 1;
     }
+    if (options.recursive) {
+        return runInfoEntries(options);
+    }
 
     auto pManager = openManager(options.storage);
     if (!pManager) {
@@ -776,6 +780,9 @@ int Tool::runMetaLoad(const std::string& programName, int argc, char* argv[])
         std::cerr << "Error: meta_load requires --name\n";
         printMetaLoadHelp(programName);
         return 1;
+    }
+    if (options.recursive) {
+        return runMetaLoadEntries(options);
     }
 
     auto pManager = openManager(options.storage);

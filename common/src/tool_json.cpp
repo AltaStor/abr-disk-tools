@@ -60,7 +60,7 @@ std::string Tool::jsonEscape(const std::string& value)
 }
 
 // The block of backup properties that 'backup' and 'info' both report.
-void Tool::addBackupInfo(JsonObject& json, const Abr::BackupInfo& info)
+void Tool::addBackupInfo(JsonFields& json, const Abr::BackupInfo& info)
 {
     json.addNumber("sectors", info.sectors);
     json.addNumber("sector_size", info.sectorSize);
@@ -97,7 +97,7 @@ void Tool::addFolderInfo(JsonObject& json, const Abr::BackupFolderInfo& folder)
 
 // The immutability a stored backup is actually held under. The storage reports
 // it when the backup is opened, since the backup itself keeps no record of it.
-void Tool::addBackupImmutability(JsonObject& json, const Abr::BackupInfo& info,
+void Tool::addBackupImmutability(JsonFields& json, const Abr::BackupInfo& info,
                                  const Abr::BackupFolderInfo& folder)
 {
     json.addString("immutability_supported",
@@ -106,6 +106,9 @@ void Tool::addBackupImmutability(JsonObject& json, const Abr::BackupInfo& info,
 
     if (info.m_immutabilityMode != Abr::ImmutabilityMode::NONE) {
         json.addNumber("retention_days", static_cast<uint64_t>(info.m_immutabilityDays));
+        if (info.m_immutabilityUntil != 0) {
+            json.addString("retention_till", formatRetentionTill(info.m_immutabilityUntil));
+        }
     }
 }
 

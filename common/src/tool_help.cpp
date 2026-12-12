@@ -149,6 +149,10 @@ void Tool::printListHelp(const std::string& programName)
               << "Options:\n"
               << "  -h, --help              Show this help message\n"
               << "      --json              Print the command result to stdout as JSON\n"
+              << "      --recursive         Also list the names in every subfolder, as\n"
+              << "                          subfolder/name\n"
+              << "      --metadata          Also list the names that hold metadata, with\n"
+              << "                          or without a backup\n"
               << "\n";
     printStorageOptions();
 }

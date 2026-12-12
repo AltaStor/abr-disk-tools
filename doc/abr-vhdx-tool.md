@@ -537,8 +537,17 @@ List the backups in a storage folder (or a subfolder of it).
 abr-vhdx-tool.exe list [options]
 ```
 
-Takes only the [storage options](#storage-options) — no `--name`. `--path`
-narrows the listing to one subfolder.
+Takes the [storage options](#storage-options) — no `--name` — and these.
+`--path` narrows the listing to one subfolder.
+
+| Option | Meaning |
+| --- | --- |
+| `--recursive` | Also list the names in every subfolder, as `subfolder/name`. |
+| `--metadata` | Also list the names that hold a metadata blob, with or without a backup. |
+
+Without them only the backups in the folder itself are listed, as before. A
+folder that cannot be read fails the listing and is named in the error, since
+leaving it out would report its backups as missing.
 
 ```
 > abr-vhdx-tool.exe list --folder D:\Backups --path web01
@@ -547,6 +556,17 @@ Backups in 'D:\Backups/web01':
   disk0-inc1
   disk1-full
 ```
+
+```
+> abr-vhdx-tool.exe list --folder D:\Backups --recursive --metadata
+Backups and metadata in 'D:\Backups':
+  job1/vm1/task1/manifest  (metadata)
+  job1/vm1/task1/disk0  (backup)
+  repository  (metadata)
+```
+
+Under `--json` the result holds `backups`, and with `--metadata` also
+`metadata`, each a list of names; a name that holds both is in both lists.
 
 ### info
 
@@ -714,6 +734,14 @@ abr-vhdx-tool.exe meta_save [options]
 
 Plus the [storage options](#storage-options).
 
+The blob may come on standard input after the secrets of
+[`--stdin-keys`](#secrets-on-standard-input) and the empty line that ends them.
+On S3 it is read into memory first, since S3 wants to know its length before it
+takes it. On a file storage it is written to a temporary file next to the old
+blob, flushed, and renamed over it, so a save that fails or is killed halfway
+leaves the previous blob, or none, never a partial one. Folders the save
+creates get the mode `0750` and the blob `0640`, as the files of a backup do.
+
 Standard input is read in binary mode, so line endings, a 0x1A byte or a NUL
 arrive as they were sent.
 
@@ -736,6 +764,11 @@ abr-vhdx-tool.exe meta_load [options]
 | `-t`, `--target` | `PATH` | File to write the metadata to. `-` or omitted writes to standard output. |
 
 Plus the [storage options](#storage-options).
+
+A name that holds no blob is reported as such, apart from a blob that cannot be
+read: the error says `no metadata is stored under '<location>'`, and under
+`--json` the error document carries `"not_found": true`. A caller that keeps an
+older form of the metadata elsewhere may fall back to it only then.
 
 Without `--json`, a blob written to stdout is the *only* thing on stdout —
 nothing else is printed around it, and stdout is binary, so the output can be

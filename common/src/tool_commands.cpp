@@ -322,26 +322,84 @@ int Tool::runList(const std::string& programName, int argc, char* argv[])
         return 1;
     }
 
-    std::vector<std::string> backups;
-    if (!pManager->listBackups(options.storage.path, backups)) {
-        std::cerr << "Error: failed to list backups in '" << options.storage.folder << "'\n";
+    std::string location = storageLocation(options.storage);
+
+    if (!options.recursive && !options.metadata) {
+        std::vector<std::string> backups;
+        if (!pManager->listBackups(options.storage.path, backups)) {
+            std::cerr << "Error: failed to list backups in '" << options.storage.folder << "'\n";
+            return 1;
+        }
+
+        if (options.json) {
+            JsonObject json("list", "ok");
+            json.addString("location", location);
+            json.addNumber("count", backups.size());
+            json.addStrings("backups", backups);
+        } else if (backups.empty()) {
+            std::cout << "No backups found in '" << location << "'\n";
+        } else {
+            std::cout << "Backups in '" << location << "':\n";
+            for (const auto& backup : backups) {
+                std::cout << "  " << backup << "\n";
+            }
+        }
+        return 0;
+    }
+
+    // The names of subfolders come as "subfolder/name". Names that hold only metadata are listed with
+    // --metadata alone, so a listing for backups never shows a manifest stored next to them.
+    std::vector<Abr::StoredName> names;
+    if (!pManager->listNames(options.storage.path, options.recursive, names)) {
+        std::cerr << "Error: failed to list " << (options.recursive ? "the names under '" : "the names in '")
+                  << location << "'\n";
         return 1;
     }
 
-    std::string location = storageLocation(options.storage);
+    std::vector<std::string> backups;
+    std::vector<std::string> metadata;
+    for (const auto& stored : names) {
+        if (stored.backup) {
+            backups.push_back(stored.name);
+        }
+        if (stored.metadata && options.metadata) {
+            metadata.push_back(stored.name);
+        }
+    }
 
     if (options.json) {
         JsonObject json("list", "ok");
         json.addString("location", location);
+        json.addBool("recursive", options.recursive);
         json.addNumber("count", backups.size());
         json.addStrings("backups", backups);
-    } else if (backups.empty()) {
-        std::cout << "No backups found in '" << location << "'\n";
-    } else {
-        std::cout << "Backups in '" << location << "':\n";
-        for (const auto& backup : backups) {
-            std::cout << "  " << backup << "\n";
+        if (options.metadata) {
+            json.addNumber("metadata_count", metadata.size());
+            json.addStrings("metadata", metadata);
         }
+        return 0;
+    }
+
+    bool any = false;
+    for (const auto& stored : names) {
+        if (!stored.backup && !(stored.metadata && options.metadata)) {
+            continue;
+        }
+        if (!any) {
+            std::cout << (options.metadata ? "Backups and metadata in '" : "Backups in '") << location << "':\n";
+            any = true;
+        }
+        std::cout << "  " << stored.name;
+        if (options.metadata) {
+            std::cout << (stored.backup && stored.metadata ? "  (backup, metadata)"
+                          : stored.backup                 ? "  (backup)"
+                                                          : "  (metadata)");
+        }
+        std::cout << "\n";
+    }
+    if (!any) {
+        std::cout << (options.metadata ? "No backups or metadata found in '" : "No backups found in '") << location
+                  << "'\n";
     }
     return 0;
 }
@@ -751,6 +809,20 @@ int Tool::runMetaLoad(const std::string& programName, int argc, char* argv[])
     }
 
     if (!pManager->loadMetaData(options.storage.path, options.storage.name, *pMetaData)) {
+        // A caller that keeps an older form of the metadata may read that one only when there is no blob, never
+        // when a stored blob cannot be read, so the two are told apart.
+        if (pManager->metaDataPresence(options.storage.path, options.storage.name) == Abr::MetaDataPresence::ABSENT) {
+            const std::string message = "no metadata is stored under '" + backupLocation(options.storage) + "'";
+            std::cerr << "Error: " << message << "\n";
+            if (options.json) {
+                JsonObject json("meta_load", "error");
+                json.addString("error", message);
+                json.addString("backup", backupLocation(options.storage));
+                json.addString("name", options.storage.name);
+                json.addBool("not_found", true);
+            }
+            return 1;
+        }
         std::cerr << "Error: failed to load metadata for '" << options.storage.name << "'\n";
         return 1;
     }

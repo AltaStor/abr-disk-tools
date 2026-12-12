@@ -74,6 +74,10 @@ namespace Tool
         kOptReadThreads,
         kOptReadAhead,
 
+        // What 'list' shows: the names of subfolders too, and names that hold metadata.
+        kOptRecursive,
+        kOptMetadata,
+
         // Reserved: the library will never use a value at or above this, and
         // leaves room below it to add one. A tool's enum starts here.
         kOptToolFirst = 512,
@@ -137,6 +141,10 @@ namespace Tool
         // depend on where the chain is, see Chain::defaultReadOptions.
         std::optional<uint32_t> readThreads;
         std::optional<uint32_t> readAhead;
+
+        // 'list' descends into subfolders, and shows names that hold metadata with or without a backup.
+        bool recursive = false;
+        bool metadata = false;
 
         // The secrets come on standard input rather than on the command line,
         // which every process on the host can read. See readStdinKeys.

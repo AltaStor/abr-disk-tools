@@ -41,6 +41,8 @@ const Cli::LongOption Tool::kHeadLongOptions[] = {
     {"parent",        Cli::Argument::Required, kOptParent},
     {"read-threads",  Cli::Argument::Required, kOptReadThreads},
     {"read-ahead",    Cli::Argument::Required, kOptReadAhead},
+    {"recursive",     Cli::Argument::None,     kOptRecursive},
+    {"metadata",      Cli::Argument::None,     kOptMetadata},
 
     {nullptr,         Cli::Argument::None,     0},
 };
@@ -151,6 +153,8 @@ bool Tool::parseSharedOptions(int argc, char* argv[], const Cli::LongOption* lon
                 options.readAhead = count;
                 break;
             }
+            case kOptRecursive: options.recursive = true; break;
+            case kOptMetadata: options.metadata = true; break;
 
             case kOptSourceNames:
                 if (!parseBackupNames(arg, options.sourceNames)) {

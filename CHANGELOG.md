@@ -13,6 +13,16 @@ cherry-pick.
 
 ### Added
 
+- `list --recursive` and `list --metadata`, in every tool: the names in every
+  subfolder as `subfolder/name`, and the names that hold a metadata blob, with
+  or without a backup, so a backup server can find its sessions and manifests
+  through the tool on file and S3 storage alike. A folder that cannot be read
+  fails the listing and is named in the error.
+
+- `meta_load` tells a name that holds no blob from a blob that cannot be read:
+  `no metadata is stored under '<location>'`, with `"not_found": true` in the
+  `--json` error document.
+
 - `nbdkit-abr-plugin`, for Linux: an nbdkit plugin that serves a chain of
   backups read-only over NBD as the disk it restores to, for Proxmox VE
   restores, where `qemu-img` reads each disk from it. `folder`, `path` and
@@ -64,6 +74,18 @@ cherry-pick.
   `%ProgramData%\AltaStor\vddk` when that directory exists.
 
 ### Fixed
+
+- `meta_save` on S3 refused a blob on standard input with `MissingContentLength`,
+  since a pipe has no length to give; the blob is read into memory first.
+
+- `meta_save` on a file storage wrote the blob in place, so a crash or a full
+  disk could leave a truncated blob, and created missing folders with the
+  process umask. It now writes a temporary file, flushes it, renames it over the
+  old blob and flushes the folder, and creates folders with `0750` and the blob
+  with `0640`.
+
+- `meta_save` and `meta_load` stored and read a blob at the top of an S3 bucket
+  as `/<name>.abrm`, a key `remove` and `retention` never touched.
 
 - A backup to a network share that lost writes the kernel made in the
   background, say across a reconnect, was finalized as if complete: every

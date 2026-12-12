@@ -539,8 +539,17 @@ List the backups in a storage folder (or a subfolder of it).
 abr-vmdk-tool.sh list [options]
 ```
 
-Takes only the [storage options](#storage-options) — no `--name`. `--path`
-narrows the listing to one subfolder.
+Takes the [storage options](#storage-options) — no `--name` — and these.
+`--path` narrows the listing to one subfolder.
+
+| Option | Meaning |
+| --- | --- |
+| `--recursive` | Also list the names in every subfolder, as `subfolder/name`. |
+| `--metadata` | Also list the names that hold a metadata blob, with or without a backup. |
+
+Without them only the backups in the folder itself are listed, as before. A
+folder that cannot be read fails the listing and is named in the error, since
+leaving it out would report its backups as missing.
 
 ```
 $ abr-vmdk-tool.sh list --folder /srv/backups
@@ -549,6 +558,17 @@ Backups in '/srv/backups':
   web01-sda-inc1
   db02-sdb
 ```
+
+```
+$ abr-vmdk-tool.sh list --folder /srv/backups --recursive --metadata
+Backups and metadata in '/srv/backups':
+  job1/vm1/task1/manifest  (metadata)
+  job1/vm1/task1/scsi0  (backup)
+  repository  (metadata)
+```
+
+Under `--json` the result holds `backups`, and with `--metadata` also
+`metadata`, each a list of names; a name that holds both is in both lists.
 
 ### info
 
@@ -752,6 +772,14 @@ abr-vmdk-tool.sh meta_save [options]
 
 Plus the [storage options](#storage-options).
 
+The blob may come on standard input after the secrets of
+[`--stdin-keys`](#secrets-on-standard-input) and the empty line that ends them.
+On S3 it is read into memory first, since S3 wants to know its length before it
+takes it. On a file storage it is written to a temporary file next to the old
+blob, flushed, and renamed over it, so a save that fails or is killed halfway
+leaves the previous blob, or none, never a partial one. Folders the save
+creates get the mode `0750` and the blob `0640`, as the files of a backup do.
+
 ```
 $ echo '{"vm":"web01","disk":"sda"}' | abr-vmdk-tool.sh meta_save --folder /srv/backups --name web01-sda
 Saved metadata for '/srv/backups/web01-sda'
@@ -776,6 +804,11 @@ Plus the [storage options](#storage-options).
 $ abr-vmdk-tool.sh meta_load --folder /srv/backups --name web01-sda
 {"vm":"web01","disk":"sda"}
 ```
+
+A name that holds no blob is reported as such, apart from a blob that cannot be
+read: the error says `no metadata is stored under '<location>'`, and under
+`--json` the error document carries `"not_found": true`. A caller that keeps an
+older form of the metadata elsewhere may fall back to it only then.
 
 Without `--json`, a blob written to stdout is the *only* thing on stdout —
 nothing else is printed around it, so the output can be piped or redirected

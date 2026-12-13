@@ -13,6 +13,10 @@ cherry-pick.
 
 ### Added
 
+- `info --key`, in every tool: tells whether a key decrypts a backup, from its
+  first stored chunk, so a backup server can find which key each restore point
+  of a rebuilt catalog was written with.
+
 - `list --recursive` and `list --metadata`, in every tool: the names in every
   subfolder as `subfolder/name`, and the names that hold a metadata blob, with
   or without a backup, so a backup server can find its sessions and manifests

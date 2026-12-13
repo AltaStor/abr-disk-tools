@@ -405,6 +405,29 @@ int Tool::runList(const std::string& programName, int argc, char* argv[])
     return 0;
 }
 
+// Tries the key a backup was opened with on its first stored chunk. The data key is wrapped without integrity, so
+// a wrong key only shows where a chunk is decrypted, and AES-GCM never passes a wrong one for a right one.
+// The chunk is read and checked before the key is, so storage that fails to read it never reads as a wrong key.
+// checked stays false for a backup that stored nothing, which no key can be tried on.
+static bool tryKey(Abr::IRestore& restore, bool& checked, bool& matches)
+{
+    std::vector<Abr::Range> ranges;
+    if (!restore.getDataRanges(ranges)) {
+        return false;
+    }
+    if (ranges.empty() || ranges.front().length == 0) {
+        return true;
+    }
+    std::vector<char> chunk;
+    if (!restore.checkDataRange(0, chunk)) {
+        return false;
+    }
+    std::vector<uint8_t> sector(std::min<uint32_t>(ranges.front().length, restore.getInfo().sectorSize));
+    checked = true;
+    matches = restore.loadDataRange(0, sector.data(), static_cast<uint32_t>(sector.size()), 0);
+    return true;
+}
+
 int Tool::runInfo(const std::string& programName, int argc, char* argv[])
 {
     CommonOptions options;
@@ -419,6 +442,10 @@ int Tool::runInfo(const std::string& programName, int argc, char* argv[])
         return 1;
     }
     if (options.recursive) {
+        if (!options.storage.key.empty()) {
+            std::cerr << "Error: info --recursive checks no key; leave out --key\n";
+            return 1;
+        }
         return runInfoEntries(options);
     }
 
@@ -448,12 +475,20 @@ int Tool::runInfo(const std::string& programName, int argc, char* argv[])
     }
 
     std::shared_ptr<Abr::IRestore> pRestore;
-    if (!pManager->openBackup(options.storage.path, options.storage.name, pRestore)) {
+    if (!pManager->openBackup(options.storage.path, options.storage.name, pRestore, options.storage.key)) {
         std::cerr << "Error: failed to open backup '" << options.storage.name << "'\n";
         return 1;
     }
 
     const Abr::BackupInfo& info = pRestore->getInfo();
+    const bool askedKey = !options.storage.key.empty() && info.encryption;
+    bool keyChecked = false;
+    bool keyMatches = false;
+    if (askedKey && !tryKey(*pRestore, keyChecked, keyMatches)) {
+        std::cerr << "Error: failed to read backup '" << options.storage.name << "' to check the key\n";
+        pRestore->close();
+        return 1;
+    }
 
     if (options.json) {
         JsonObject json("info", "ok");
@@ -462,6 +497,12 @@ int Tool::runInfo(const std::string& programName, int argc, char* argv[])
         json.addString("kind", info.incremental ? "incremental" : "full");
         addBackupInfo(json, info);
         addBackupImmutability(json, info, folder);
+        if (!options.storage.key.empty()) {
+            json.addBool("key_checked", keyChecked);
+            if (keyChecked) {
+                json.addBool("key_matches", keyMatches);
+            }
+        }
     } else {
         std::cout << "Backup:            " << backupLocation(options.storage) << "\n"
                   << "Kind:              " << (info.incremental ? "incremental" : "full") << "\n"
@@ -474,8 +515,16 @@ int Tool::runInfo(const std::string& programName, int argc, char* argv[])
             std::cout << "Stored data size:  " << info.stored_data_size << " bytes\n"
                 << "Compression ratio: " << static_cast<double>(info.stored_data_size) / info.orig_data_size << "\n";
         }
-        std::cout << "Encryption:        " << (info.encryption ? "AES-256-GCM" : "none") << "\n"
-                  << "Max immutability:  "
+        std::cout << "Encryption:        " << (info.encryption ? "AES-256-GCM" : "none") << "\n";
+        if (!options.storage.key.empty()) {
+            std::cout << "Key:               "
+                      << (!info.encryption    ? "the backup is not encrypted"
+                          : !keyChecked       ? "nothing stored to check it on"
+                          : keyMatches        ? "decrypts the backup"
+                                              : "does not decrypt the backup")
+                      << "\n";
+        }
+        std::cout << "Max immutability:  "
                   << Abr::immutabilityModeName(folder.m_immutabilitySupported) << "\n"
                   << "Immutability:      " << backupImmutability(info) << "\n";
     }

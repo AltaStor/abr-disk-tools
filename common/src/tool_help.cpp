@@ -165,6 +165,8 @@ void Tool::printInfoHelp(const std::string& programName)
               << "      --json              Print the command result to stdout as JSON\n"
               << "  -n, --name NAME         Backup name; without it the storage folder's\n"
               << "                          own info is reported (optional)\n"
+              << "  -k, --key KEY           Also tell whether this key decrypts the backup,\n"
+              << "                          from its first stored chunk (with --name)\n"
               << "      --recursive         Report every backup in every folder under --path,\n"
               << "                          or those called --name, one JSON line each\n"
               << "  -t, --target PATH       File to write those lines to ('-' or omitted writes\n"

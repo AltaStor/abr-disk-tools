@@ -583,6 +583,7 @@ abr-vmdk-tool.sh info [options]
 | Option | Argument | Meaning |
 | --- | --- | --- |
 | `-n`, `--name` | `NAME` | Backup name. Optional: omitted, `info` reports the storage folder's own properties instead of a specific backup. |
+| `-k`, `--key` | `KEY` | Also tell whether this key decrypts the backup. See [checking a key](#checking-a-key). |
 | `--recursive` | | Report every backup in every folder under `--path`, or with `--name` those of that name. See [every name in one run](#every-name-in-one-run). |
 | `-t`, `--target` | `PATH` | File for the lines of `--recursive`. `-` or omitted writes to standard output. |
 | `--read-threads` | `NUM` | Backups read at a time with `--recursive`, 0-64. Default: 8 on S3, 4 otherwise. |
@@ -599,6 +600,15 @@ Folder:            s3://backups
 Max immutability:  compliance
 Immutability:      none, new backups stay deletable
 ```
+
+#### Checking a key
+
+With `--key` and `--name`, `info` decrypts the first stored chunk of an
+encrypted backup and says whether the key does it: `key_checked` and
+`key_matches` under `--json`. A wrong key is an answer, not a failure, and the
+command exits 0 with `"key_matches": false`; a backup that cannot be read fails
+as usual. A backup that stored nothing, such as an incremental without changes,
+has no chunk to try, and `key_checked` is false. `--recursive` checks no key.
 
 With `--name`, the report covers that one backup: its geometry, compression,
 encryption, and the immutability it is actually held under (which can differ

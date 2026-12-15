@@ -35,6 +35,7 @@ std::shared_ptr<Abr::IBackupManager> Chain::openManager(const StorageOptions& st
         params.m_size = sizeof(params);
         params.m_createFolderIfMissing = storage.createFolder;
         params.m_folder = storage.folder;
+        params.m_groupMayWrite = storage.groupWrite;
         pManager = Abr::createBackupManager(storage.mode, params);
     }
 

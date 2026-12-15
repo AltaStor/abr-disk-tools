@@ -280,6 +280,24 @@ TEST_F(ChainReaderTest, ReadsFromAReadOnlyFolder)
     fs::permissions(m_folder, fs::perms::owner_all | fs::perms::group_read | fs::perms::group_exec);
     EXPECT_EQ(before, listing());
 }
+
+// A folder an admin shares over SMB by hand keeps the group's write for the hosts. It is opened only when the caller
+// says the group may write, and stays as it is.
+TEST_F(ChainReaderTest, OpensAFolderTheGroupMayWriteIntoOnlyWhenAllowed)
+{
+    writeChain();
+    fs::permissions(m_folder, fs::perms::owner_all | fs::perms::group_all);
+
+    EXPECT_FALSE(Chain::openManager(storage()));
+
+    Chain::StorageOptions shared = storage();
+    shared.groupWrite = true;
+    auto pManager = Chain::openManager(shared);
+    ASSERT_TRUE(pManager);
+    std::shared_ptr<Abr::IRestore> pRestore;
+    EXPECT_TRUE(pManager->openBackup("", "full", pRestore));
+    EXPECT_EQ(fs::perms::owner_all | fs::perms::group_all, fs::status(m_folder).permissions() & fs::perms::all);
+}
 #endif
 
 TEST_F(ChainReaderTest, RefusesReadsPastTheEndAndWhenNotOpen)

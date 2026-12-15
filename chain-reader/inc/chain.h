@@ -38,6 +38,8 @@ namespace Chain
         bool pathStyle = false;
         bool verifyTls = true;
         bool createFolder = false;
+        // A file storage folder may let its group write, as one an admin shares over SMB by hand.
+        bool groupWrite = false;
     };
 
     std::shared_ptr<Abr::IBackupManager> openManager(const StorageOptions& storage);

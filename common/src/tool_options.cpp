@@ -30,6 +30,7 @@ const Cli::LongOption Tool::kHeadLongOptions[] = {
     {"aws-profile",   Cli::Argument::Required, kOptProfile},
     {"path-style",    Cli::Argument::None,     kOptPathStyle},
     {"create-folder", Cli::Argument::None,     kOptCreateFolder},
+    {"group-write",   Cli::Argument::None,     kOptGroupWrite},
     {"no-verify-tls", Cli::Argument::None,     kOptNoVerifyTls},
     {"immutable",     Cli::Argument::Required, kOptImmutable},
     {"retention",     Cli::Argument::Required, kOptRetention},
@@ -116,6 +117,7 @@ bool Tool::parseSharedOptions(int argc, char* argv[], const Cli::LongOption* lon
             case kOptProfile: options.storage.profile = arg; break;
             case kOptPathStyle: options.storage.pathStyle = true; break;
             case kOptCreateFolder: options.storage.createFolder = true; break;
+            case kOptGroupWrite: options.storage.groupWrite = true; break;
             case kOptNoVerifyTls: options.storage.verifyTls = false; break;
             case kOptImmutable:
                 if (!parseImmutabilityMode(arg, options.immutability)) {
@@ -459,6 +461,10 @@ bool Tool::checkStorageOptions(const StorageOptions& storage)
         std::cerr << "Error: --mode must be 'file' or 's3'\n";
         return false;
     }
+    if (storage.groupWrite && storage.mode != "file") {
+        std::cerr << "Error: --group-write applies to file storage only\n";
+        return false;
+    }
     return true;
 }
 
@@ -535,9 +541,10 @@ Tool::StorageOptions Tool::sourceStorage(const CommonOptions& options)
     StorageOptions storage = options.storage;
     const SourceStorageOptions& source = options.sourceStorage;
 
-    // Neither belongs to the source: the chain has to be there already, and
-    // nothing is written to it.
+    // None of these belongs to the source: the chain has to be there already, nothing is written to it,
+    // and it lies in a folder of a backup, which is never one that its group may write into.
     storage.createFolder = false;
+    storage.groupWrite = false;
     storage.name.clear();
 
     if (source.mode) storage.mode = *source.mode;

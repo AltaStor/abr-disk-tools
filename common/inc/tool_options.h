@@ -78,6 +78,9 @@ namespace Tool
         kOptRecursive,
         kOptMetadata,
 
+        // A storage folder that its group may write into.
+        kOptGroupWrite,
+
         // Reserved: the library will never use a value at or above this, and
         // leaves room below it to add one. A tool's enum starts here.
         kOptToolFirst = 512,

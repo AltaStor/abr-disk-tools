@@ -13,6 +13,12 @@ cherry-pick.
 
 ### Added
 
+- `--group-write`, in every tool: a file storage folder its group may write
+  into, such as the root of a repository an admin shares over SMB by hand for
+  the hosts, is opened instead of refused, and kept as it is. Others must
+  still have no access to it. Without the option the rule is as before: `750`
+  or stricter. The source of a `copy` never takes it.
+
 - `info --key`, in every tool: tells whether a key decrypts a backup, from its
   first stored chunk, so a backup server can find which key each restore point
   of a rebuilt catalog was written with.

@@ -58,7 +58,7 @@ the other tools: see the [abr-vmdk-tool manual](abr-vmdk-tool.md).
 
 ## Storage options
 
-`--mode`, `--folder`, `--path`, `--create-folder` and the S3 options select
+`--mode`, `--folder`, `--path`, `--create-folder`, `--group-write` and the S3 options select
 where backups live, exactly as in the other tools:
 [Storage options](abr-vmdk-tool.md#storage-options).
 

@@ -88,6 +88,7 @@ these, prefixed `--source-` and described under [copy](#copy).
 | `-m`, `--mode` | `file` \| `s3` | Storage backend. Default: `file`. |
 | `-p`, `--path` | `PATH` | Subfolder within the storage folder/bucket. Optional; groups backups (e.g. per VM) under one folder. |
 | `--create-folder` | — | Create the storage folder, or the S3 bucket, if it does not already exist. |
+| `--group-write` | — | Accept a storage folder its group may write into, such as one an admin shares over SMB by hand for the hosts that write there. File mode only. Others must still have no access to it, and the folder is kept as it is; without the option a folder is opened only at `750` or stricter. |
 | `--endpoint` | `URL` | S3 endpoint URL. S3 mode only; omit for AWS's default endpoint. |
 | `--region` | `REGION` | S3 region. |
 | `--access-key` | `KEY` | S3 access key. Omit to fall back to the AWS SDK's normal credential resolution (environment, shared config, instance role, …). |
@@ -467,6 +468,7 @@ only what actually differs.
 
 Note that `--create-folder` is never inherited: the chain has to already be
 where it is said to be, and only the destination is ever created.
+Nor is `--group-write`: the folder of a chain is read only at `750` or stricter.
 
 ```console
 $ abr-vmdk-tool.sh copy --mode s3 --folder archive --endpoint https://s3.example.com \

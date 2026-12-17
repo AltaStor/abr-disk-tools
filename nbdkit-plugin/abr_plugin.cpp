@@ -263,7 +263,7 @@ namespace
             } else if (name == "region") {
                 storage.region = value;
             } else if (name == "access-key") {
-                storage.accessKey = value;
+                return readSecret(value, storage.accessKey);
             } else if (name == "secret-key") {
                 return readSecret(value, storage.secretKey);
             } else if (name == "aws-profile") {
@@ -527,7 +527,8 @@ namespace
             "key=KEY              Decryption key. -FD reads it from file descriptor FD, +FILE from a file.\n"
             "endpoint=URL region=REGION access-key=KEY secret-key=KEY aws-profile=NAME\n"
             "path-style=BOOL verify-tls=BOOL\n"
-            "                     S3 settings, with mode=s3. secret-key takes -FD and +FILE as key does.\n"
+            "                     S3 settings, with mode=s3. access-key and secret-key take -FD and +FILE\n"
+            "                     as key does.\n"
             "read-mode=ahead|cache\n"
             "                     ahead (default): fetch the chunks that follow, for a restore that reads\n"
             "                     the disk once. cache: keep decoded chunks, for random access.\n"

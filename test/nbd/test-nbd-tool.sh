@@ -8,16 +8,17 @@
 #   test-nbd-tool.sh TOOL SCRATCH_DIR
 #
 # Checked: a full backup, an incremental from the bitmap, an incremental with no changes, an empty incremental from
-# the 'empty' command, an encrypted full with the key on standard input, restores of the chains with --source-names,
-# with and without threads reading ahead, a copy of the chain, the JSON results, a backup stopped after its output
-# reader went away, and the refusals of a missing bitmap, an incremental without --nbd, NBD options on a restore and
-# wrong --read-threads and --read-ahead.
+# the 'empty' command, an encrypted full with the key on standard input, the S3 credentials on standard input, for the
+# repository and for the source of a copy, restores of the chains with --source-names, with and without threads reading
+# ahead, a copy of the chain, the JSON results, a backup stopped after its output reader went away, and the refusals of
+# a missing bitmap, an incremental without --nbd, NBD options on a restore and wrong --read-threads and --read-ahead.
 # Also 'info --recursive' and 'meta_load --recursive', with a blob that cannot be read among the others.
 #
 set -euo pipefail
 
 tool=$1
 dir=$2
+signer=$(realpath "$(dirname "$0")/../s3-signer.py")
 
 rm -rf "$dir"
 mkdir -p "$dir"
@@ -28,8 +29,20 @@ failures=0
 fail() { echo "FAILED: $*"; failures=$((failures + 1)); }
 step() { echo "== $*"; }
 
-cleanup() { [ -s qsd.pid ] && kill "$(cat qsd.pid)" 2>/dev/null || true; }
+cleanup() {
+    [ -s qsd.pid ] && kill "$(cat qsd.pid)" 2>/dev/null || true
+    [ -n "${signer_pid:-}" ] && kill "$signer_pid" 2>/dev/null || true
+}
 trap cleanup EXIT
+
+# Starts the S3 stand-in, whose port goes to $s3_port and the access keys of whose requests go to s3-keys.
+start_s3() {
+    : > s3-keys
+    python3 "$signer" s3-port s3-keys &
+    signer_pid=$!
+    for _ in $(seq 100); do [ -s s3-port ] && break; sleep 0.1; done
+    s3_port=$(cat s3-port)
+}
 
 # A field of a --json result. Progress lines come first, so the document starts at the first "{".
 json() {
@@ -147,6 +160,30 @@ if printf 'key=test-key-0123456789\n\n' | backup --name enc --stdin-keys > enc.j
 else
     fail "encrypted backup: $(cat enc.json)"
 fi
+
+step "S3 credentials on standard input"
+start_s3
+s3=(--mode s3 --endpoint "http://127.0.0.1:$s3_port" --region us-east-1 --path-style)
+if printf 'access-key=STDINACCESS\nsecret-key=secret\n\n' \
+    | "$tool" info --folder bucket "${s3[@]}" --stdin-keys > s3.txt 2>&1; then
+    fail "info of a bucket that denies access succeeded"
+fi
+[ "$(sort -u s3-keys)" = STDINACCESS ] || fail "requests signed with '$(sort -u s3-keys)': $(cat s3.txt)"
+
+: > s3-keys
+if printf 'source-access-key=SOURCEACCESS\nsource-secret-key=secret\n\n' \
+    | "$tool" copy --folder repo --name s3copy --source-names full --source-folder bucket \
+        "${s3[@]/#--/--source-}" --stdin-keys > s3copy.txt 2>&1; then
+    fail "a copy from a bucket that denies access succeeded"
+fi
+[ "$(sort -u s3-keys)" = SOURCEACCESS ] || fail "copy signed with '$(sort -u s3-keys)': $(cat s3copy.txt)"
+
+if printf 'access-key=STDINACCESS\n\n' \
+    | "$tool" info --folder bucket "${s3[@]}" --access-key ACCESS --stdin-keys > s3twice.txt 2>&1; then
+    fail "an access key given twice was taken"
+fi
+grep -q -- "--access-key given both on the command line and on standard input" s3twice.txt \
+    || fail "access key given twice message: $(cat s3twice.txt)"
 
 # A stopped backup task ends the process that reads the tool's output along with the tool. The tool must not die of
 # the closed pipe before it has discarded what it wrote.

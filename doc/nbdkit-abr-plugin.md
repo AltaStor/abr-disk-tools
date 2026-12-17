@@ -37,7 +37,7 @@ to nbdkit's: the version of the tools built with it.
 | `key` | `KEY` | The decryption key, for a chain made with a key. See [Secrets](#secrets). |
 | `endpoint` | `URL` | S3 endpoint. |
 | `region` | `REGION` | S3 region. |
-| `access-key` | `KEY` | S3 access key. |
+| `access-key` | `KEY` | S3 access key. See [Secrets](#secrets). |
 | `secret-key` | `KEY` | S3 secret key. See [Secrets](#secrets). |
 | `aws-profile` | `NAME` | A profile of the AWS configuration files, in place of the keys. |
 | `path-style` | boolean | Path-style S3 addressing, as `--path-style`. Default: false. |
@@ -54,7 +54,7 @@ boolean is anything nbdkit reads as one: `true`, `false`, `on`, `off`, `1`,
 
 ## Secrets
 
-`key` and `secret-key` take nbdkit's forms for passwords:
+`key`, `access-key` and `secret-key` take nbdkit's forms for passwords:
 
 | Form | Meaning |
 | --- | --- |
@@ -64,7 +64,9 @@ boolean is anything nbdkit reads as one: `true`, `false`, `on`, `off`, `1`,
 | `key=-` | Ask for it, when standard input is a terminal. |
 
 A Proxmox VE provider passes `-FD` with a pipe, so the key is in no file and on
-no command line. nbdkit drops a trailing newline from what it reads.
+no command line. nbdkit drops a trailing newline from what it reads. An access
+key or a secret that itself starts with `-` or `+` has to be given as `-FD` or
+`+FILE`.
 
 ## What it serves
 
@@ -177,7 +179,7 @@ Show where an encrypted chain on S3 holds data, with the keys from files:
 ```console
 $ nbdkit -r -U - nbdkit-abr-plugin.so mode=s3 folder=abr-backups path=pve/101 \
       endpoint=https://s3.example.com region=us-east-1 path-style=true \
-      access-key=ABRACCESSKEY secret-key=+/run/abr/secret key=+/run/abr/key \
+      access-key=+/run/abr/access secret-key=+/run/abr/secret key=+/run/abr/key \
       chain=vm-101-scsi0-full,vm-101-scsi0-inc1 --run 'nbdinfo --map "$uri"'
          0     4194304    0  data
    4194304    62914560    3  hole,zero

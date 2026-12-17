@@ -65,8 +65,8 @@ where backups live, exactly as in the other tools:
 `--stdin-keys` reads the secrets from standard input instead of the command
 line, as described under
 [Secrets on standard input](abr-vmdk-tool.md#secrets-on-standard-input). The
-names this tool takes are `key`, `secret-key`, `source-key` and
-`source-secret-key`; it has no password of its own.
+names this tool takes are `key`, `access-key`, `secret-key`, `source-key`,
+`source-access-key` and `source-secret-key`; it has no password of its own.
 
 ## NBD options
 

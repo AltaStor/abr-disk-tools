@@ -13,6 +13,14 @@ cherry-pick.
 
 ### Added
 
+- `--stdin-keys`, in every tool, also takes `access-key` and
+  `source-access-key`, and `nbdkit-abr-plugin` takes `access-key` in nbdkit's
+  `-FD` and `+FILE` forms, as it takes `secret-key`. The whole of a
+  repository's S3 credentials can so stay off the command line, where every
+  process on the host can read them. `--access-key` and a plain `access-key=`
+  work as before; for the plugin, an access key that itself starts with `-` or
+  `+` has to come from a descriptor or a file.
+
 - `--group-write`, in every tool: a file storage folder its group may write
   into, such as the root of a repository an admin shares over SMB by hand for
   the hosts, is opened instead of refused, and kept as it is. Others must

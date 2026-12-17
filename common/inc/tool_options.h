@@ -220,7 +220,10 @@ namespace Tool
     // What --stdin-keys reads: "name=value" lines, one per secret, up to an empty
     // line or the end of the input.
     // The names are the long options the values would otherwise be given with --
-    // key, secret-key, source-key, source-secret-key, then the tool's own toolKeys.
+    // key, access-key, secret-key, source-key, source-access-key, source-secret-key,
+    // then the tool's own toolKeys.
+    // The S3 access keys are no secret by themselves, but they are half of the credentials
+    // and may stay off the command line too.
     // Whatever follows the empty line is left on the stream for the command, so that
     // remove can still read its answer and meta_save its data from the same standard input.
     //

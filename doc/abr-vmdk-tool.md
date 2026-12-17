@@ -93,7 +93,7 @@ these, prefixed `--source-` and described under [copy](#copy).
 | `--region` | `REGION` | S3 region. |
 | `--access-key` | `KEY` | S3 access key. Omit to fall back to the AWS SDK's normal credential resolution (environment, shared config, instance role, …). |
 | `--secret-key` | `KEY` | S3 secret key. Paired with `--access-key`. |
-| `--stdin-keys` | — | Read `--key`, `--secret-key`, `--source-key`, `--source-secret-key` and `--password` from standard input instead of the command line. See [Secrets on standard input](#secrets-on-standard-input). |
+| `--stdin-keys` | — | Read `--key`, `--access-key`, `--secret-key`, `--source-key`, `--source-access-key`, `--source-secret-key` and `--password` from standard input instead of the command line. See [Secrets on standard input](#secrets-on-standard-input). |
 | `--aws-profile` | `NAME` | Named profile to take credentials from, instead of explicit keys. |
 | `--path-style` | — | Use path-style S3 addressing (`https://endpoint/bucket/key`) instead of virtual-hosted style. Needed for most S3-compatible object stores. |
 | `--no-verify-tls` | — | Disable TLS certificate verification for S3 requests. For endpoints with a self-signed or otherwise unverifiable certificate; avoid it against anything reachable over an untrusted network. |
@@ -116,13 +116,13 @@ run. With
 line as `name=value`:
 
 ```console
-$ printf 'key=%s\nsecret-key=%s\n' "$KEY" "$S3_SECRET" |
-    abr-vmdk-tool backup --stdin-keys --mode s3 --folder backups --access-key AK --name web01-disk0 ...
+$ printf 'key=%s\naccess-key=%s\nsecret-key=%s\n' "$KEY" "$S3_ACCESS" "$S3_SECRET" |
+    abr-vmdk-tool backup --stdin-keys --mode s3 --folder backups --name web01-disk0 ...
 ```
 
-- The names are the option names without the dashes: `key`, `secret-key`,
-  `source-key`, `source-secret-key`, `password`. The value is everything after the first
-  `=`, spaces included. A trailing `\r` is dropped, so a line ending in `\r\n` works too.
+- The names are the option names without the dashes: `key`, `access-key`,
+  `secret-key`, `source-key`, `source-access-key`, `source-secret-key`,
+  `password`. The value is everything after the first `=`, spaces included. A trailing `\r` is dropped, so a line ending in `\r\n` works too.
 - Input ends at an empty line or at end of file. Whatever follows the empty
   line is left for the command: the `y` that [remove](#remove) asks for, or
   the data [meta_save](#meta_save) reads from standard input.
@@ -132,8 +132,10 @@ $ printf 'key=%s\nsecret-key=%s\n' "$KEY" "$S3_SECRET" |
   `name=value` is not shown at all, since it may be a bare password.
 - With `--help`, nothing is read.
 
-The access key (`--access-key`) is an identifier rather than a secret and
-stays on the command line.
+The S3 access keys (`--access-key`, `--source-access-key`) are identifiers
+rather than secrets, but half of the credentials all the same. They are taken
+on standard input too, and may stay on the command line beside a secret key
+read from there.
 
 ## VMDK options
 

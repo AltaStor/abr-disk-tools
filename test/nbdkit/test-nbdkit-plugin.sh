@@ -9,16 +9,18 @@
 #   test-nbdkit-plugin.sh TOOL PLUGIN SCRATCH_DIR
 #
 # Checked: every point of the chain, a block zeroed after the full, the read modes and their settings, the extents and
-# block size nbdinfo reports, an encrypted chain with its key from a file descriptor and from a file, a read-only repository, nbdkit in the background
-# with a pidfile and a relative folder, the version and the exported symbols, and the refusals: a chain that does not
-# open stops nbdkit before its pidfile, a wrong or missing key, a chain that starts with an incremental or holds a full
-# later on, and parameters that are missing, unknown or wrong.
+# block size nbdinfo reports, an encrypted chain with its key from a file descriptor and from a file, the S3 credentials
+# from file descriptors, a read-only repository, nbdkit in the background with a pidfile and a relative folder, the
+# version and the exported symbols, and the refusals: a chain that does not open stops nbdkit before its pidfile, a
+# wrong or missing key, a chain that starts with an incremental or holds a full later on, and parameters that are
+# missing, unknown or wrong.
 #
 set -euo pipefail
 
 tool=$(realpath "$1")
 plugin=$(realpath "$2")
 dir=$3
+signer=$(realpath "$(dirname "$0")/../s3-signer.py")
 
 rm -rf "$dir"
 mkdir -p "$dir"
@@ -34,9 +36,19 @@ cleanup() {
     for pidfile in qsd.pid nbdkit.pid; do
         [ -s "$pidfile" ] && kill "$(cat "$pidfile")" 2>/dev/null || true
     done
+    [ -n "${signer_pid:-}" ] && kill "$signer_pid" 2>/dev/null || true
     chmod -R u+w repo 2>/dev/null || true
 }
 trap cleanup EXIT
+
+# Starts the S3 stand-in, whose port goes to $s3_port and the access keys of whose requests go to s3-keys.
+start_s3() {
+    : > s3-keys
+    python3 "$signer" s3-port s3-keys &
+    signer_pid=$!
+    for _ in $(seq 100); do [ -s s3-port ] && break; sleep 0.1; done
+    s3_port=$(cat s3-port)
+}
 
 # The export the backups are taken from, as in the abr-nbd-tool test: stopped, so that qemu-io can change the image.
 stop() {
@@ -163,6 +175,27 @@ cmp -s r-enc-fd.raw inc2.raw || fail "the encrypted chain read with the key from
 printf %s "$key" > key.txt
 read_back r-enc-file.raw folder=repo chain=efull,einc key=+key.txt || fail "key from a file"
 cmp -s r-enc-file.raw inc2.raw || fail "the encrypted chain read with the key from a file differs from the disk"
+
+step "S3 credentials from file descriptors"
+# The stand-in denies every request, so the chain does not open; what counts is the access key it signed the request
+# with. nbdkit runs in the foreground on a socket of its own, as the provider runs it, so that the client is let go
+# once the server has ended.
+s3_probe() {
+    nbdkit -f -r -U "$PWD/s3.sock" "$plugin" mode=s3 folder=bucket chain=full "endpoint=http://127.0.0.1:$s3_port" \
+        region=us-east-1 path-style=true "$@" 2> s3.err &
+    local pid=$!
+    for _ in $(seq 100); do [ -S s3.sock ] && break; sleep 0.1; done
+    timeout 20 nbdinfo "nbd+unix:///?socket=$PWD/s3.sock" > /dev/null 2>&1 || true
+    kill "$pid" 2>/dev/null || true
+    wait "$pid" 2>/dev/null || true
+    rm -f s3.sock
+}
+start_s3
+s3_probe access-key=-3 secret-key=-4 3< <(printf %s FDACCESS) 4< <(printf %s secret)
+[ "$(sort -u s3-keys)" = FDACCESS ] || fail "requests signed with '$(sort -u s3-keys)': $(cat s3.err)"
+: > s3-keys
+s3_probe access-key=PLAINACCESS secret-key=secret
+[ "$(sort -u s3-keys)" = PLAINACCESS ] || fail "requests signed with '$(sort -u s3-keys)': $(cat s3.err)"
 
 step "read-only repository"
 chmod -R a-w repo

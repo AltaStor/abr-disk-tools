@@ -206,10 +206,14 @@ bool Tool::readStdinKeys(std::istream& in, CommonOptions& options, const StdinKe
     std::vector<Secret> secrets = {
         {"key", !options.storage.key.empty(),
          [&](const std::string& v) { options.storage.key = v; }},
+        {"access-key", !options.storage.accessKey.empty(),
+         [&](const std::string& v) { options.storage.accessKey = v; }},
         {"secret-key", !options.storage.secretKey.empty(),
          [&](const std::string& v) { options.storage.secretKey = v; }},
         {"source-key", options.sourceStorage.key.has_value(),
          [&](const std::string& v) { options.sourceStorage.key = v; }},
+        {"source-access-key", options.sourceStorage.accessKey.has_value(),
+         [&](const std::string& v) { options.sourceStorage.accessKey = v; }},
         {"source-secret-key", options.sourceStorage.secretKey.has_value(),
          [&](const std::string& v) { options.sourceStorage.secretKey = v; }},
     };

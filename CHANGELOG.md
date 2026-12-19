@@ -104,6 +104,16 @@ cherry-pick.
 
 ### Fixed
 
+- `abr-vhdx-tool` takes the Windows libraries it imports from System32
+  alone. Windows looks for a library that is not one of its known ones in the
+  folder of the executable first, and the tool is copied to Hyper-V hosts and
+  run there as an administrator, so a library of the same name beside it was
+  loaded with those rights. The executable now carries a load configuration
+  with the System32 search flag, which MinGW's linker does not write: the
+  build sets it right after the link (`cmake/set-load-config.py`, which needs
+  Python 3; MSVC gets `/DEPENDENTLOADFLAG`). Libraries loaded later by name
+  come from System32 as well.
+
 - `meta_save` on S3 refused a blob on standard input with `MissingContentLength`,
   since a pipe has no length to give; the blob is read into memory first.
 

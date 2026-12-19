@@ -161,6 +161,11 @@ Common to every build:
 
 - `perl` and `make`, which the OpenSSL port builds with.
 
+- `python3`, which sets the load configuration of `abr-vhdx-tool.exe` right
+  after the link ([cmake/set-load-config.py](cmake/set-load-config.py)). MinGW's
+  linker writes none, and the tool needs one to take its libraries from
+  System32 alone.
+
 No Hyper-V SDK is needed. The virtual disk API (`virtdisk.h`) ships with the
 Windows SDK and with MinGW-w64, and `virtdisk.dll` is part of every Windows.
 

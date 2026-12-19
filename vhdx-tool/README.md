@@ -30,6 +30,11 @@ with the caller's own rights. The tool never asks for elevation itself: run it
 from an elevated prompt, as a service account, or over a WinRM session of an
 administrator.
 
+The tool is one file that is copied to a host and run there by an
+administrator, so it takes care of what it loads. Windows gets the libraries
+the tool imports, and those loaded later by name, from System32 alone: one of
+the same name beside the executable is ignored.
+
 Paths, backup names and VM names may be in any language. The tool reads its
 command line in UTF-16 and keeps every string in UTF-8, and its manifest sets
 the process's code page to UTF-8, which the storage library relies on for the

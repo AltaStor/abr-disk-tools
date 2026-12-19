@@ -10,6 +10,7 @@
 
 #include "cli_options.h"
 #include "disk_device.h"
+#include "system_libraries.h"
 #include "tool_commands.h"
 #include "tool_disk.h"
 #include "tool_help.h"
@@ -281,6 +282,8 @@ int dispatch(const std::string& programName, const std::string& command, int arg
 
 int main(int argc, char* argv[])
 {
+    Vhdx::useSystemLibrariesOnly();
+
     static const Tool::Context context{kBranding, parseCommonOptions,
                                        [] { return std::make_unique<VhdxTool>(); }};
 

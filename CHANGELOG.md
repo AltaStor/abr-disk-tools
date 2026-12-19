@@ -114,6 +114,18 @@ cherry-pick.
   Python 3; MSVC gets `/DEPENDENTLOADFLAG`). Libraries loaded later by name
   come from System32 as well.
 
+- On Windows the tools no longer let OpenSSL read a configuration file.
+  The OpenSSL that vcpkg builds looks for `openssl.cnf` in `/etc/ssl`, which
+  on Windows is `C:\etc\ssl`, a folder any local user may create, and loads
+  the provider libraries that file names. An encrypted backup or restore run
+  by an administrator so loaded a library of a local user's choice. Nothing
+  in the tools needs a configuration file. (abr-backup-lib)
+
+- An S3 repository opens without asking the EC2 instance metadata service
+  for a region when the caller names a region or an endpoint of its own.
+  Outside EC2 that question only waits for a connection to time out: 21
+  seconds on Windows, in every run of a tool. (abr-backup-lib)
+
 - `meta_save` on S3 refused a blob on standard input with `MissingContentLength`,
   since a pipe has no length to give; the blob is read into memory first.
 

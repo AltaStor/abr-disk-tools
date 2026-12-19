@@ -33,7 +33,8 @@ administrator.
 The tool is one file that is copied to a host and run there by an
 administrator, so it takes care of what it loads. Windows gets the libraries
 the tool imports, and those loaded later by name, from System32 alone: one of
-the same name beside the executable is ignored.
+the same name beside the executable is ignored. The tool's OpenSSL reads no
+configuration file, so no `openssl.cnf` on the host can name a library to load.
 
 Paths, backup names and VM names may be in any language. The tool reads its
 command line in UTF-16 and keeps every string in UTF-8, and its manifest sets

@@ -35,15 +35,25 @@ const Tool::Branding kBranding = {
 // three places a shared option needs, over in common/.
 enum LongOnlyOption {
     kOptVhdx = Tool::kOptToolFirst,
+    kOptBlockSize,
+    kOptFixed,
 };
 
 const Cli::LongOption kToolLongOptions[] = {
-    {"vhdx",  Cli::Argument::Required, kOptVhdx},
-    {nullptr, Cli::Argument::None,     0},
+    {"vhdx",       Cli::Argument::Required, kOptVhdx},
+    {"block-size", Cli::Argument::Required, kOptBlockSize},
+    {"fixed",      Cli::Argument::None,     kOptFixed},
+    {nullptr,      Cli::Argument::None,     0},
 };
+
+// The largest block a VHDX can have.
+constexpr uint32_t kMaxBlockSize = 256u << 20;
 
 struct Options : Tool::CommonOptions {
     std::string vhdx;
+
+    // How a virtual disk that the restore creates is laid out.
+    Vhdx::CreateOptions layout;
 };
 
 void printVhdxOptions(bool forRestore)
@@ -54,7 +64,17 @@ void printVhdxOptions(bool forRestore)
               << "                          device. Needs an elevated (administrator) process.\n";
     if (forRestore) {
         std::cout << "                          A target that does not exist is created as a\n"
-                  << "                          dynamic VHDX, or a VHD if named .vhd.\n";
+                  << "                          dynamic VHDX, or a VHD if named .vhd.\n"
+                  << "      --block-size BYTES  Block size of a dynamic disk that the restore\n"
+                  << "                          creates: a power of two from 1048576 to\n"
+                  << "                          268435456 for a VHDX (default 33554432), 524288\n"
+                  << "                          or 2097152 for a VHD. Give the source disk's, so\n"
+                  << "                          that the copy takes no more room than it did\n"
+                  << "      --fixed             Create the target as a fixed disk, which takes the\n"
+                  << "                          room of its whole size at once. On most file\n"
+                  << "                          systems Windows fills that room with zeros first\n"
+                  << "                          Both apply to a target that the restore creates\n"
+                  << "                          and are ignored for one that exists.\n";
     } else {
         std::cout << "                          For a running VM, back up a checkpoint's disk.\n";
     }
@@ -121,6 +141,11 @@ bool setToolOption(Options& options, int value, const std::string& argument)
         case kOptVhdx:
             options.vhdx = argument;
             return true;
+        case kOptBlockSize:
+            return Tool::parseReadCount("--block-size", argument, kMaxBlockSize, options.layout.blockSize);
+        case kOptFixed:
+            options.layout.fixed = true;
+            return true;
         default:
             return false; // unreachable: the two value ranges are disjoint
     }
@@ -161,6 +186,25 @@ bool checkDiskOptions(const std::string& fileOption, const std::string& file, co
 {
     if (!file.empty() && !options.vhdx.empty()) {
         std::cerr << "Error: " << fileOption << " and --vhdx name the same disk; give one\n";
+        return false;
+    }
+    return true;
+}
+
+// The layout options describe a virtual disk that a restore creates, so they need --vhdx and a restore.
+// A fixed disk has no blocks to size.
+bool checkLayoutOptions(bool forRestore, const Options& options)
+{
+    if (options.layout.blockSize == 0 && !options.layout.fixed) {
+        return true;
+    }
+    if (!forRestore || options.vhdx.empty()) {
+        std::cerr << "Error: --block-size and --fixed describe a virtual disk that a restore creates; "
+                  << "they need 'restore' with --vhdx\n";
+        return false;
+    }
+    if (options.layout.blockSize != 0 && options.layout.fixed) {
+        std::cerr << "Error: --block-size is for a dynamic disk and --fixed asks for a fixed one; give one\n";
         return false;
     }
     return true;
@@ -207,8 +251,9 @@ public:
 
     bool checkOptions(bool forRestore) const override
     {
-        return forRestore ? checkDiskOptions("--target", m_options.target, m_options)
-                          : checkDiskOptions("--source", m_options.source, m_options);
+        return checkLayoutOptions(forRestore, m_options)
+               && (forRestore ? checkDiskOptions("--target", m_options.target, m_options)
+                              : checkDiskOptions("--source", m_options.source, m_options));
     }
 
     const char* diskOption() const override { return "--vhdx"; }
@@ -226,8 +271,8 @@ public:
         return pSource->reader ? std::move(pSource) : nullptr;
     }
 
-    // A --vhdx target that is not there yet is created with the geometry of the backup,
-    // and the report then says so.
+    // A --vhdx target that is not there yet is created with the geometry of the backup
+    // and the layout the options ask for, and the report then says so.
     std::unique_ptr<Tool::DiskTarget> openTarget(bool keepExisting, const DiskGeometry& image) override
     {
         auto pTarget = std::make_unique<Tool::DiskTarget>();
@@ -236,7 +281,7 @@ public:
             pTarget->writer = openFileWriter(m_options.target, keepExisting);
         } else {
             bool created = false;
-            pTarget->writer = Vhdx::openWriter(m_options.vhdx, keepExisting, image, created);
+            pTarget->writer = Vhdx::openWriter(m_options.vhdx, keepExisting, image, created, {}, m_options.layout);
             pTarget->created = created;
         }
         return pTarget->writer ? std::move(pTarget) : nullptr;

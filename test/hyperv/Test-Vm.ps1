@@ -15,7 +15,7 @@
 param(
     [Parameter(Mandatory = $true)][string]$VmName,
     # Repository and restored disks go here; it must not exist yet. Needs room
-    # for about five times the data on the disk.
+    # for about five times the data on the disk, and for one fixed disk of its size.
     [string]$WorkDir = (Join-Path $PSScriptRoot 'work'),
     [string]$Tool = (Join-Path $PSScriptRoot 'abr-vhdx-tool.exe'),
     # Which of the VM's disks, in the order the checkpoint lists them.
@@ -95,6 +95,22 @@ try {
     Assert-Ok 'restore to a raw file' (Invoke-Tool restore @store --name merged --target $raw)
     Assert-Equal 'restored raw file is identical' (Get-FileContentHash $raw) $hashInc
     Remove-Item -LiteralPath $raw, $chain
+
+    # --- the layout of a disk that the restore creates --------------------------
+    $blocks = Join-Path $out 'blocks.vhdx'
+    Assert-Ok 'restore to a VHDX with 1 MiB blocks' (Invoke-Tool restore @store --name merged --vhdx $blocks --block-size 1048576)
+    Assert-Equal 'it has 1 MiB blocks' (Get-VHD -Path $blocks).BlockSize 1048576
+    Assert-Equal 'and is identical' (Get-VhdContentHash $blocks) $hashInc
+    $fixed = Join-Path $out 'fixed.vhdx'
+    Assert-Ok 'restore to a fixed VHDX' (Invoke-Tool restore --json @store --name merged --vhdx $fixed --fixed)
+    Assert-Equal 'it is fixed' ([string](Get-VHD -Path $fixed).VhdType) 'Fixed'
+    Assert-Equal 'and is identical' (Get-VhdContentHash $fixed) $hashInc
+    $odd = Join-Path $out 'odd.vhdx'
+    Assert-Refused 'a block size that is no power of two' (Invoke-Tool restore @store --name merged --vhdx $odd --block-size 3000000) 'cannot have blocks'
+    Assert-Refused 'a block size for a fixed disk' (Invoke-Tool restore @store --name merged --vhdx $odd --block-size 1048576 --fixed) 'give one'
+    Assert-That 'and nothing is created for either' (-not (Test-Path -LiteralPath $odd))
+    Assert-Refused 'a block size for a backup' (Invoke-Tool backup @store --name nope --vhdx $blocks --block-size 1048576) "need 'restore'"
+    Remove-Item -LiteralPath $blocks, $fixed
 
     # --- encryption, no compression, and a non-ASCII path ----------------------
     # Keys go on standard input (--stdin-keys), as a backup server would

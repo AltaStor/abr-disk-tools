@@ -13,6 +13,14 @@ cherry-pick.
 
 ### Added
 
+- `abr-vhdx-tool restore --block-size BYTES` gives a dynamic disk that the
+  restore creates the block size of its source. With the default of 32 MiB
+  the copy of a disk made with 1 MiB blocks took more room than the original.
+  `--fixed` creates the target as a fixed disk, so that one no longer has to
+  be restored as dynamic and converted, which wrote the data twice and needed
+  room for both files. While Windows fills a fixed disk with zeros the tool
+  reports how far the creation is. (abr-disk-lib)
+
 - `--stdin-keys`, in every tool, also takes `access-key` and
   `source-access-key`, and `nbdkit-abr-plugin` takes `access-key` in nbdkit's
   `-FD` and `+FILE` forms, as it takes `secret-key`. The whole of a

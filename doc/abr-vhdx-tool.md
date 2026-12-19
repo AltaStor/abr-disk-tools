@@ -156,8 +156,13 @@ service — the one Hyper-V itself uses.
 | Option | Argument | Meaning |
 | --- | --- | --- |
 | `--vhdx` | `PATH` | VHD, VHDX or AVHDX to read (backup) or write (restore), in place of `--source`/`--target`. A local path, a cluster shared volume path, or an SMB share Hyper-V can use. |
+| `--block-size` | `BYTES` | `restore` only. The block size of a dynamic disk that the restore creates: a power of two from `1048576` to `268435456` for a VHDX, `524288` or `2097152` for a VHD. Default: the format's own, 32 MiB for a VHDX. |
+| `--fixed` | — | `restore` only. Create the target as a fixed disk in place of a dynamic one. |
 
 `--vhdx` and `--source`/`--target` are alternatives; giving both is an error.
+`--block-size` and `--fixed` are alternatives too, since a fixed disk has no
+blocks to size. Both describe a disk that the restore creates and are ignored
+for a target that exists.
 
 The virtual disk is opened, then *attached*: surfaced as a disk device of the
 host, which is what the tool reads or writes. That is what makes a VHDX, a VHD,
@@ -313,6 +318,18 @@ ready to be attached to a VM. Any other name is refused, since Hyper-V would
 not attach it. If the restore then fails or is interrupted, the half-written
 disk is removed again. A VHD holds 512-byte sectors only, so a backup of a
 4K-sector disk has to go to a VHDX.
+
+A dynamic disk grows by whole blocks, so the copy of a disk that was made
+with small blocks, such as the 1 MiB that suits a Linux guest, takes more
+room than the original when it gets the default of 32 MiB. `--block-size`
+gives the new disk the block size of the source: `(Get-VHD <disk>).BlockSize`.
+
+`--fixed` creates a fixed disk, which takes the room of its whole size at
+once. On NTFS, and on a Cluster Shared Volume over it, Windows fills that room
+with zeros while it creates the disk, which takes time in proportion to the
+size. The tool says how far that is every ten seconds
+(`Allocating '<path>': 40% done`) and restores into the disk after it. On ReFS
+the creation takes no time.
 
 A `--vhdx` target that **exists** is written in place, like a VMDK is by
 `abr-vmdk-tool`: only the ranges the backup holds are written, and the rest of

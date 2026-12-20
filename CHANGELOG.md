@@ -112,6 +112,26 @@ cherry-pick.
 
 ### Fixed
 
+- A backup or copy to S3 failed once it had stored about 49 to 78 GiB, after
+  uploading all of it: the data file is one multipart upload, S3 takes 10,000
+  parts in one, and every part had 5 to 8 MiB. The parts are now sized from
+  the disk. They start at 5 MiB and grow evenly, so that 10,000 of them hold
+  the whole disk, while a small backup of a large disk keeps small parts and
+  the memory they take. Disks up to 47 GiB upload as before. A disk over
+  47 TiB, more than S3 can take in one upload, is refused before anything is
+  written. It holds for every tool, for `backup` and for `copy`; the format
+  is unchanged. A part is no longer copied in memory before it is sent.
+  (abr-backup-lib)
+
+- Removing a backup deletes its index first, and the data only after it. A
+  removal that stopped halfway left a backup that was listed and failed at
+  its first read. While the index cannot be removed, as under Object Lock,
+  the data is kept as well. (abr-backup-lib)
+
+- An encrypted backup is refused when the system has no random data for its
+  key, instead of being written with a key that was never set.
+  (abr-backup-lib)
+
 - `abr-vhdx-tool` takes the Windows libraries it imports from System32
   alone. Windows looks for a library that is not one of its known ones in the
   folder of the executable first, and the tool is copied to Hyper-V hosts and

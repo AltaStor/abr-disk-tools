@@ -185,6 +185,11 @@ cherry-pick.
 
 ### Changed
 
+- A full `abr-vhdx-tool backup --vhdx` reads only the blocks that the disk, or
+  a parent of a differencing disk, has allocated. It read the whole virtual
+  size until now, also the parts that were never written. A disk that does not
+  tell what it has allocated is still read whole. (abr-disk-lib)
+
 - On Linux, `abr-vmdk-tool`, `abr-nbd-tool` and `nbdkit-abr-plugin` load
   OpenSSL, curl and zlib from the system, so that their security fixes come with
   the system's updates. vcpkg builds the AWS SDK against them in place of its

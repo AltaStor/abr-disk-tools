@@ -246,10 +246,12 @@ abr-vhdx-tool.exe backup [options]
 Plus the [storage options](#storage-options) and, when backing up a virtual
 disk, the [virtual disk options](#virtual-disk-hyper-v-options).
 
-A full backup reads the whole disk. The virtual disk service has no call that
-lists which blocks a disk has allocated, so the unused parts of a dynamic disk
-are read too — as zeros, which backuplib drops rather than stores. They cost
-reading time, not repository space.
+A full backup of a virtual disk reads the blocks the disk has allocated, in
+the disk itself or in a parent of a differencing one, and says how many bytes
+that is. The unused parts of a dynamic disk read as zeros and are not part of
+the backup. A disk that does not tell what it has allocated is read whole; the
+zeros are dropped rather than stored, so they cost reading time, not repository
+space. A fixed disk has all of its blocks allocated.
 
 Progress is reported as it copies: `NN%` lines, rewritten in place
 interactively or one per line under `--json` (see [JSON

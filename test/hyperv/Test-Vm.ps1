@@ -112,6 +112,24 @@ try {
     Assert-Refused 'a block size for a backup' (Invoke-Tool backup @store --name nope --vhdx $blocks --block-size 1048576) "need 'restore'"
     Remove-Item -LiteralPath $blocks, $fixed
 
+    # --- a full backup reads only what is allocated, in a disk or its parents ---
+    $child = Join-Path $out 'child.vhdx'
+    New-VHD -Path $child -Differencing -ParentPath $merged | Out-Null
+    $r = Invoke-Tool backup --json @store --name child --vhdx $child
+    Assert-Ok 'full backup of a differencing disk' $r
+    $told = [regex]::Match($r.Text, 'has (\d+) of (\d+) bytes allocated')
+    Assert-That 'it counts the blocks of the parent and leaves out the rest' `
+        ($told.Success -and [int64]$told.Groups[1].Value -gt 0 -and [int64]$told.Groups[1].Value -lt [int64]$told.Groups[2].Value) $r.Text
+    $back = Join-Path $out 'child-back.vhdx'
+    Assert-Ok 'restore it' (Invoke-Tool restore @store --name child --vhdx $back)
+    Assert-Equal 'restored differencing disk is identical' (Get-VhdContentHash $back) $hashInc
+    $empty = Join-Path $out 'empty.vhdx'
+    New-VHD -Path $empty -Dynamic -SizeBytes 4TB | Out-Null
+    $r = Invoke-Tool backup --json @store --name empty --vhdx $empty
+    Assert-Ok 'full backup of a disk never written' $r
+    Assert-That 'nothing of it is read' ($r.Text -match 'has 0 of 4398046511104 bytes allocated') $r.Text
+    Remove-Item -LiteralPath $child, $back, $empty
+
     # --- encryption, no compression, and a non-ASCII path ----------------------
     # Keys go on standard input (--stdin-keys), as a backup server would
     # pass them. This one ends in a Euro sign, spelled as a code point to keep

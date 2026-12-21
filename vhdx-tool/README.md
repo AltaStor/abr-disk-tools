@@ -7,11 +7,13 @@ apart from the hypervisor-specific ones, and the same `--json` results as the
 other tools built from this repository; they read and write the same
 repositories.
 
-It runs on Windows 10 and Windows Server 2016 or later. The build -- natively
-on Windows, or as a cross build on Linux -- is described in the
-[top-level README](../README.md). Either way the result is one self-contained
-`abr-vhdx-tool.exe`: it depends on nothing but Windows itself, so installing it
-on a Hyper-V host means copying that one file. There is no launcher.
+It runs on Windows 10 and Windows Server 2016 or later. As the data mover of
+the backup server it is supported on Hyper-V hosts with Windows Server 2022 and
+2025. The build -- natively on Windows, or as a cross build on Linux -- is
+described in the [top-level README](../README.md). Either way the result is one
+self-contained `abr-vhdx-tool.exe`: it depends on nothing but Windows itself, so
+installing it on a Hyper-V host means copying that one file. There is no
+launcher.
 
 The command reference is [doc/abr-vhdx-tool.md](../doc/abr-vhdx-tool.md), and
 testing against a real Hyper-V host is [doc/testing.md](../doc/testing.md).

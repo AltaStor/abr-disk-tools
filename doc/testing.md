@@ -40,8 +40,9 @@ VM's disks, but they do take checkpoints of it; see
 
 On the Hyper-V host:
 
-- Windows Server 2016 or later (or Windows 10 1607 or later) with the Hyper-V
-  role and its PowerShell module.
+- Windows Server 2022 or 2025, the versions the backup server supports, with
+  the Hyper-V role and its PowerShell module. The tool itself runs from Windows
+  Server 2016 and Windows 10 1607 on.
 - An account in the local Administrators group. `--vhdx` needs an elevated
   token.
 - A test VM of configuration version 8.0 or later, with at least one VHDX

@@ -237,6 +237,12 @@ cherry-pick.
   8 threads, and on Windows an HTTPS connection is no longer held to about
   45 MiB/s.
 
+- A backup of a powered-off VM with `--api soap` reads the disk ahead over
+  up to 8 HTTPS connections and slows down when the server answers that it is
+  busy. A full backup is faster. An incremental may read much more than the
+  changed areas, since the space around them is fetched as well, but it stores
+  only what has changed. (abr-disk-lib)
+
 - `restore` and `copy` read their chains through backuplib's `ChainDecoder`:
   threads fetch and decode the stored blocks ahead of the copy, so S3 requests
   overlap and decompression and decryption use several cores, and a block

@@ -128,6 +128,19 @@ cherry-pick.
   its first read. While the index cannot be removed, as under Object Lock,
   the data is kept as well. (abr-backup-lib)
 
+- A backup or copy to S3 under a name that was taken could destroy the backup
+  stored there. Any failed answer to the check of the name, such as from an
+  overloaded server, counted as a free name; the run then failed at the data
+  object, and its cleanup deleted the index of the stored backup. The name is
+  now free only when the storage says that there is no such object.
+  (abr-backup-lib)
+
+- `remove` left metadata that had been saved more than once in a versioned S3
+  bucket, as every bucket with Object Lock is: it deleted the newest version
+  and reported success, and the version before it took its place. It now
+  deletes all of them, and fails while Object Lock holds one.
+  (abr-backup-lib)
+
 - An encrypted backup is refused when the system has no random data for its
   key, instead of being written with a key that was never set.
   (abr-backup-lib)

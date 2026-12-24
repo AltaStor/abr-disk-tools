@@ -248,7 +248,7 @@ abr-vmdk-tool.sh backup [options]
 | --- | --- | --- |
 | `-n`, `--name` | `NAME` | Backup name. **Required.** |
 | `-s`, `--source` | `PATH` | Source file or block device to back up. Required unless `--vmdk` is given. |
-| `-k`, `--key` | `KEY` | Encryption key. Optional; omit for an unencrypted backup. Backups are AES-256-GCM encrypted when a key is given. |
+| `-k`, `--key` | `KEY` | Encryption key. Optional; omit for an unencrypted backup. Backups are AES-256-GCM encrypted when a key is given. The key is stretched with Argon2id, which takes 64 MiB of memory for a fraction of a second, so that a short key is not guessed fast from a copy of the repository. |
 | `-c`, `--compression` | `0`-`22` | Zstd compression level. `0` disables compression. Default: `3`. Anything that is not a whole number in that range is refused. |
 | `--type` | `full` \| `incremental` | `full` (default) copies every allocated block. `incremental` copies only the blocks changed since `--change-id`; it requires `--vmdk`, since it relies on VMware changed block tracking (CBT) — there is no equivalent for a plain file, so this is rejected rather than silently falling back to a full copy. |
 | `--change-id` | `ID` | The change id an incremental backup is taken against (the CBT id of the point the previous backup was taken from). Only meaningful — and required — with `--type incremental`. |
@@ -607,12 +607,22 @@ Immutability:      none, new backups stay deletable
 
 #### Checking a key
 
-With `--key` and `--name`, `info` decrypts the first stored chunk of an
-encrypted backup and says whether the key does it: `key_checked` and
-`key_matches` under `--json`. A wrong key is an answer, not a failure, and the
-command exits 0 with `"key_matches": false`; a backup that cannot be read fails
-as usual. A backup that stored nothing, such as an incremental without changes,
-has no chunk to try, and `key_checked` is false. `--recursive` checks no key.
+With `--key` and `--name`, `info` says whether the key is the key of
+an encrypted backup: `key_checked` and `key_matches` under `--json`. A wrong
+key is an answer, not a failure, and the command exits 0 with
+`"key_matches": false`; a backup that cannot be read fails as usual.
+`--recursive` checks no key.
+
+The header of a backup tells a wrong key by itself. A backup written by
+an older version, before the key derivation was added, has no such check, and
+`info` decrypts its first stored chunk instead. One of those that stored
+nothing, such as an incremental without changes, has no chunk to try, and
+`key_checked` is false.
+
+`info` names the protection as `Key derivation`, `key_derivation` under
+`--json`: `argon2id` for the backups written today, and `sha256` for the older
+ones, whose key can be guessed much faster from a copy of the repository.
+`copy` writes a backup with the current protection from a chain of older ones.
 
 With `--name`, the report covers that one backup: its geometry, compression,
 encryption, and the immutability it is actually held under (which can differ
@@ -647,7 +657,7 @@ abr-vmdk-tool.sh verify [options]
 | Option | Argument | Meaning |
 | --- | --- | --- |
 | `-n`, `--name` | `NAME` | Backup name. **Required.** |
-| `-k`, `--key` | `KEY` | Decryption key. Optional — given, it is tried on the backup's first data block, and a key that does not decrypt it fails the verify; the data checksums are verified without decrypting, key or no key. |
+| `-k`, `--key` | `KEY` | Decryption key. Optional — given, it is checked against the backup, and a key that does not decrypt it fails the verify; the data checksums are verified without decrypting, key or no key. |
 
 Plus the [storage options](#storage-options).
 
@@ -965,6 +975,7 @@ $ abr-vmdk-tool.sh info --json --folder /srv/backups --name web01-sda
   "stored_data_size": 3016784896,
   "compression_ratio": 0.356124,
   "encryption": "AES-256-GCM",
+  "key_derivation": "argon2id",
   "immutability_supported": "compliance",
   "immutability": "none"
 }

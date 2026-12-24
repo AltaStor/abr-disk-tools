@@ -405,12 +405,21 @@ int Tool::runList(const std::string& programName, int argc, char* argv[])
     return 0;
 }
 
-// Tries the key a backup was opened with on its first stored chunk. The data key is wrapped without integrity, so
-// a wrong key only shows where a chunk is decrypted, and AES-GCM never passes a wrong one for a right one.
+// Tells whether the key a backup was opened with is its key.
+// A backup whose header can tell has done so on opening.
+// An older backup wraps its data key without integrity, so a wrong key only shows where a chunk is decrypted, and
+// AES-GCM never passes a wrong one for a right one: the key is tried on the first stored chunk.
 // The chunk is read and checked before the key is, so storage that fails to read it never reads as a wrong key.
-// checked stays false for a backup that stored nothing, which no key can be tried on.
+// checked stays false for an older backup that stored nothing, which no key can be tried on.
 static bool tryKey(Abr::IRestore& restore, bool& checked, bool& matches)
 {
+    const Abr::KeyCheck known = restore.keyCheck();
+    if (known != Abr::KeyCheck::NOT_CHECKED) {
+        checked = true;
+        matches = known == Abr::KeyCheck::MATCHES;
+        return true;
+    }
+
     std::vector<Abr::Range> ranges;
     if (!restore.getDataRanges(ranges)) {
         return false;
@@ -516,6 +525,12 @@ int Tool::runInfo(const std::string& programName, int argc, char* argv[])
                 << "Compression ratio: " << static_cast<double>(info.stored_data_size) / info.orig_data_size << "\n";
         }
         std::cout << "Encryption:        " << (info.encryption ? "AES-256-GCM" : "none") << "\n";
+        if (info.encryption) {
+            std::cout << "Key derivation:    "
+                      << (info.keyWrap == Abr::KEY_WRAP_ARGON2ID ? "Argon2id"
+                                                                 : "SHA-256, as older versions wrote it")
+                      << "\n";
+        }
         if (!options.storage.key.empty()) {
             std::cout << "Key:               "
                       << (!info.encryption    ? "the backup is not encrypted"

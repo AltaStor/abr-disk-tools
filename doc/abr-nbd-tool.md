@@ -126,7 +126,7 @@ abr-nbd-tool backup [options]
 | --- | --- | --- |
 | `-n`, `--name` | `NAME` | Backup name. **Required.** |
 | `-s`, `--source` | `PATH` | Source file or block device to back up. Required unless `--nbd` is given. |
-| `-k`, `--key` | `KEY` | Encryption key. Optional; backups are AES-256-GCM encrypted when a key is given. |
+| `-k`, `--key` | `KEY` | Encryption key. Optional; backups are AES-256-GCM encrypted when a key is given. The key is stretched with Argon2id, which takes 64 MiB of memory for a fraction of a second, so that a short key is not guessed fast from a copy of the repository. |
 | `-c`, `--compression` | `0`-`22` | Zstd compression level. `0` disables compression. Default: `3`. |
 | `--type` | `full` \| `incremental` | `full` (default) reads every block the export does not report as zero. `incremental` reads the blocks of the dirty bitmap named by `--change-id`, and requires `--nbd`. |
 | `--change-id` | `BITMAP` | The QEMU dirty bitmap an incremental reads, such as `snapshot-access:abr` on a PVE backup export. Only meaningful, and required, with `--type incremental`. |

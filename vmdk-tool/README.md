@@ -195,7 +195,8 @@ $ abr-vmdk-tool.sh info --json --folder /srv/backups --name web01-sda
   "compression_level": 3,
   "stored_data_size": 3016784896,
   "compression_ratio": 0.356124,
-  "encryption": "AES-256-GCM"
+  "encryption": "AES-256-GCM",
+  "key_derivation": "argon2id"
 }
 ```
 

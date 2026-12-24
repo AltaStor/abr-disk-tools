@@ -235,7 +235,7 @@ abr-vhdx-tool.exe backup [options]
 | --- | --- | --- |
 | `-n`, `--name` | `NAME` | Backup name. **Required.** |
 | `-s`, `--source` | `PATH` | Source file, disk or volume to back up. Required unless `--vhdx` is given. |
-| `-k`, `--key` | `KEY` | Encryption key. Optional; omit for an unencrypted backup. Backups are AES-256-GCM encrypted when a key is given. |
+| `-k`, `--key` | `KEY` | Encryption key. Optional; omit for an unencrypted backup. Backups are AES-256-GCM encrypted when a key is given. The key is stretched with Argon2id, which takes 64 MiB of memory for a fraction of a second, so that a short key is not guessed fast from a copy of the repository. |
 | `-c`, `--compression` | `0`-`22` | Zstd compression level. `0` disables compression. Default: `3`. |
 | `--type` | `full` \| `incremental` | `full` (default) copies the whole disk. `incremental` copies only the blocks changed since `--change-id`; it requires `--vhdx`, since it relies on Hyper-V resilient change tracking (RCT) — there is no equivalent for a plain file, so this is rejected rather than silently falling back to a full copy. |
 | `--change-id` | `ID` | The RCT id an incremental backup is taken against: the `rct_id` the previous backup of the same disk reported. Only meaningful — and required — with `--type incremental`. |
@@ -643,7 +643,7 @@ abr-vhdx-tool.exe verify [options]
 | Option | Argument | Meaning |
 | --- | --- | --- |
 | `-n`, `--name` | `NAME` | Backup name. **Required.** |
-| `-k`, `--key` | `KEY` | Decryption key. Optional — given, it is tried on the backup's first data block, and a key that does not decrypt it fails the verify; the data checksums are verified without decrypting, key or no key. |
+| `-k`, `--key` | `KEY` | Decryption key. Optional — given, it is checked against the backup, and a key that does not decrypt it fails the verify; the data checksums are verified without decrypting, key or no key. |
 
 Plus the [storage options](#storage-options).
 

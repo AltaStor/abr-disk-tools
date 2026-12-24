@@ -59,13 +59,13 @@ Abr::ChainReadOptions Chain::defaultReadOptions(const std::string& mode)
     return options;
 }
 
-// Whether the key a backup was opened with decrypts it. backuplib wraps the
-// data key with AES-CTR, which carries no integrity, so openBackup "unwraps" it
-// with any password whatever and the mistake only shows at the first data
-// chunk -- when a restore has already created, attached and claimed its target.
-// Decrypting the first sector here, before anything is touched, turns
-// that into a plain refusal. The data itself is AES-GCM, so a wrong key cannot
-// pass for a right one.
+// Whether the key a backup was opened with decrypts it.
+// A backup whose header can tell a wrong key has done so on opening, and stays open with it.
+// An older backup has its data key wrapped with AES-CTR, which carries no integrity, so openBackup "unwraps" it
+// with any password whatever and the mistake only shows at the first data chunk, when a restore has already
+// created, attached and claimed its target.
+// Decrypting the first sector here, before anything is touched, turns that into a plain refusal.
+// The data itself is AES-GCM, so a wrong key cannot pass for a right one.
 bool Chain::checkKey(Abr::IRestore& restore, const std::string& name, const std::string& key)
 {
     const Abr::BackupInfo& info = restore.getInfo();
@@ -76,6 +76,16 @@ bool Chain::checkKey(Abr::IRestore& restore, const std::string& name, const std:
     if (key.empty()) {
         std::cerr << "Error: backup '" << name << "' is encrypted; pass its key with --key\n";
         return false;
+    }
+
+    switch (restore.keyCheck()) {
+    case Abr::KeyCheck::MATCHES:
+        return true;
+    case Abr::KeyCheck::DOES_NOT_MATCH:
+        std::cerr << "Error: the key does not decrypt backup '" << name << "'\n";
+        return false;
+    case Abr::KeyCheck::NOT_CHECKED:
+        break;
     }
 
     std::vector<Abr::Range> ranges;

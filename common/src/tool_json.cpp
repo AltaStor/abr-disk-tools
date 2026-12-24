@@ -78,6 +78,11 @@ void Tool::addBackupInfo(JsonFields& json, const Abr::BackupInfo& info)
     }
 
     json.addString("encryption", info.encryption ? "AES-256-GCM" : "none");
+
+    // How the key given with --key protects the data key of the backup
+    if (info.encryption) {
+        json.addString("key_derivation", info.keyWrap == Abr::KEY_WRAP_ARGON2ID ? "argon2id" : "sha256");
+    }
 }
 
 // The immutability of the storage folder, which 'info' reports both on its own

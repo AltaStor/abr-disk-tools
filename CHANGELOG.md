@@ -251,6 +251,22 @@ cherry-pick.
   default 8 and 16 for a chain on S3 and 4 and 8 otherwise. The chain's merge
   plan comes from backuplib as well.
 
+### Security
+
+- The key of an encrypted backup is stretched before it is used. Until now
+  one SHA-256 of the key wrapped the data key of a backup, without a salt, so
+  whoever had a copy of a repository could try millions of keys a second, on
+  all its backups at once. New backups derive the wrapping key with Argon2id
+  (64 MiB of memory, 3 passes), salted with the IV of the backup, and wrap
+  the data key with AES-256-GCM. Its tag tells a wrong key when the backup is
+  opened, also for a backup that stored nothing. `info` names the protection
+  as `key_derivation`, `argon2id` or `sha256`. Backups written before are read
+  as before and keep their weaker protection; `copy` writes a new backup with
+  the current one from them. A tool older than this change cannot read the new
+  backups and reports that the key does not decrypt them. The format version
+  stays 1: a flag and three fields in reserved bytes of the index header carry
+  the change. The tools need OpenSSL 3.2 or newer. (abr-backup-lib)
+
 ## [v26.11] - 2026-11-26
 
 `abr-vmdk-tool` reaches VMware disks over the vSphere SOAP API as well as through the VDDK.

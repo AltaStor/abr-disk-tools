@@ -6,7 +6,7 @@ A release is a tag, `v<year>.<month>` and then `v<year>.<month>.<n>`, on its
 release branch (`v26.09.x` for 26.09); fixes reach a release branch from `main` by
 cherry-pick.
 
-## [Unreleased]
+## [v26.12] - 2026-12-25
 
 `abr-vmdk-tool` runs on Windows as well as on Linux.
 `abr-nbd-tool` and `nbdkit-abr-plugin` back up and restore the disks of Proxmox VE VMs over NBD.
@@ -162,6 +162,13 @@ cherry-pick.
   by an administrator so loaded a library of a local user's choice. Nothing
   in the tools needs a configuration file. (abr-backup-lib)
 
+- A connection to S3 gets 5 seconds and stalled data 30, up from 1 and 3. A
+  pause of a few seconds on the way to the endpoint failed all attempts
+  before. (abr-backup-lib)
+
+- A bucket that cannot be reached is reported as such, with the network's
+  cause, instead of as a bucket that could not be created. (abr-backup-lib)
+
 - An S3 repository opens without asking the EC2 instance metadata service
   for a region when the caller names a region or an endpoint of its own.
   Outside EC2 that question only waits for a connection to time out: 21
@@ -217,6 +224,9 @@ cherry-pick.
   replaces both checks.
 
 ### Changed
+
+- A full backup looks for the empty blocks of a disk 8 bytes at a time instead of one by one, which takes less CPU
+  time. (abr-backup-lib)
 
 - A full `abr-vhdx-tool backup --vhdx` reads only the blocks that the disk, or
   a parent of a differencing disk, has allocated. It read the whole virtual

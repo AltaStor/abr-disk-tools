@@ -112,6 +112,19 @@ cherry-pick.
 
 ### Fixed
 
+- A backup to file storage that was killed outright (`SIGKILL`, a crash, a
+  power loss) left an empty `<name>.abri` beside a part of the data. `list`
+  reported it as a backup, and `info`, `verify` and `restore` failed on it.
+  The index is now written as `<name>.abri.tmp` and gets its name only when
+  the backup is complete, so `list` shows nothing of a killed run. `remove`
+  deletes what it left, and until then a backup under the same name is
+  refused, as a second run of a backup that is being written is. The data
+  file, the index and their folder are flushed to stable storage before a
+  backup is reported as written, which the tools left to their caller before;
+  a flush that fails fails the backup. Backups written before open as they
+  did. It holds for every tool, for `backup`, `copy` and `empty`; S3 storage
+  never had the problem. (abr-backup-lib)
+
 - A backup or copy to S3 failed once it had stored about 49 to 78 GiB, after
   uploading all of it: the data file is one multipart upload, S3 takes 10,000
   parts in one, and every part had 5 to 8 MiB. The parts are now sized from

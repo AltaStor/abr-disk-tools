@@ -300,6 +300,11 @@ run leaves nothing behind at the target location. If that cleanup itself
 fails, the tool says so and tells you to remove the partial backup with the
 `remove` command rather than pretending the run succeeded.
 
+A run that is killed outright cannot discard anything. On file storage it
+leaves `<name>.abri.tmp` and a part of `<name>.abrd`. `list` does not show
+them, since a backup gets its index only when all of it is on stable storage;
+`remove` deletes them, and until then a backup under the same name is refused.
+
 ### restore
 
 Restore a disk, volume, or VMDK from a backup.

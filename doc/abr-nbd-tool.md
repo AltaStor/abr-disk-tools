@@ -172,6 +172,11 @@ $ printf 'key=%s\n' "$KEY" |
 On failure, anything already written for the backup is discarded, so a failed
 run leaves nothing behind in the repository.
 
+A run that is killed outright cannot discard anything. On file storage it
+leaves `<name>.abri.tmp` and a part of `<name>.abrd`. `list` does not show
+them, since a backup gets its index only when all of it is on stable storage;
+`remove` deletes them, and until then a backup under the same name is refused.
+
 ### restore
 
 Restore a backup, or a chain of backups, to a plain file or block device.

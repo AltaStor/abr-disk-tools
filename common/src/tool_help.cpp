@@ -80,7 +80,9 @@ void Tool::printChainReadOptions()
               << "                          blocks ahead of the copy, 0-" << kMaxReadThreads << ", 0 for none\n"
               << "                          (default: 8 for a chain on S3, 4 otherwise)\n"
               << "      --read-ahead NUM    Most stored blocks fetched ahead at a time, 0-" << kMaxReadAhead << "\n"
-              << "                          (default: 16 for a chain on S3, 8 otherwise)\n";
+              << "                          (default: 16 for a chain on S3, 8 otherwise).\n"
+              << "                          On S3 more of them when they are small, up to\n"
+              << "                          the memory of this many large ones\n";
 }
 
 void Tool::printCopyHelp(const std::string& programName)
@@ -188,7 +190,9 @@ void Tool::printVerifyHelp(const std::string& programName)
               << "  -n, --name NAME         Backup name (required)\n"
               << "  -k, --key KEY           Decryption key, to also check that it decrypts\n"
               << "                          the backup; the data checksums are verified\n"
-              << "                          without decrypting (optional)\n\n";
+              << "                          without decrypting (optional)\n"
+              << "      --read-threads NUM  Threads that read a backup on S3, 0-" << kMaxReadThreads << ", 0 for\n"
+              << "                          none (default: 8)\n\n";
     printStorageOptions();
 }
 

@@ -6,6 +6,26 @@ A release is a tag, `v<year>.<month>` and then `v<year>.<month>.<n>`, on its
 release branch (`v26.09.x` for 26.09); fixes reach a release branch from `main` by
 cherry-pick.
 
+## Unreleased
+
+### Changed
+
+- Stored blocks of a backup on S3 that lie next to each other are read with one
+  request of up to 4 MiB. Each was a request of its own before, often for 40 to
+  60 KiB, so over a link with latency the requests decided the time. This holds
+  for `restore`, `copy`, `verify` and `nbdkit-abr-plugin`, and for backups that
+  are stored already. In the lab, the restore of a Proxmox VE full with 2,356
+  blocks took 137 requests in place of 2,358 and the same bytes. Over a link of
+  56 ms, a restore of 81 MiB of stored data took 5 s in place of 16 s. The memory
+  for blocks read ahead has the same limit as before, and backups on file storage
+  are read as before. (abr-backup-lib)
+- `verify` of a backup on S3 reads on 8 threads, or as many as `--read-threads`
+  says, in place of one block after another: 4 s in place of 92 s for the same
+  backup over that link. A block that does not pass is read again on its own
+  before it is reported, so damage is named block by block as before.
+- An interrupted `restore`, `copy` or `verify` gives up the S3 requests under way
+  in place of waiting for them.
+
 ## [v26.12] - 2026-12-25
 
 `abr-vmdk-tool` runs on Windows as well as on Linux.

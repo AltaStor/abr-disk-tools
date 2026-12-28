@@ -44,7 +44,7 @@ to nbdkit's: the version of the tools built with it.
 | `verify-tls` | boolean | Whether to verify the endpoint's certificate. Default: true; false is `--no-verify-tls`. |
 | `read-mode` | `ahead` \| `cache` | How stored blocks are kept, see [Reading the chain](#reading-the-chain). Default: `ahead`. |
 | `threads` | `N` | Threads that fetch and decode stored blocks ahead of the reads, at most 64. Default: 8 with `mode=s3`, 4 otherwise; 0 reads every block when it is asked for. |
-| `read-ahead` | `N` | The most stored blocks fetched ahead at a time, at most 256. Default: 16 with `mode=s3`, 8 otherwise. |
+| `read-ahead` | `N` | The most stored blocks fetched ahead at a time, at most 256. Default: 16 with `mode=s3`, 8 otherwise. With `mode=s3` and `read-mode=ahead`, small blocks are fetched further ahead, as many as take the memory of this many of the largest. |
 | `cache-size` | `SIZE` | With `read-mode=cache`, the most decoded data kept, in nbdkit's size forms such as `256M`. Default: 256M. |
 | `cache-chunks` | `N` | With `read-mode=cache`, the most decoded blocks kept. Default: 64. |
 
@@ -97,7 +97,7 @@ key or a secret that itself starts with `-` or `+` has to be given as `-FD` or
 ## Reading the chain
 
 Every stored block is read, checked and decoded whole, however little of it a
-request wants, and on S3 each one is a request with the endpoint's latency. The
+request wants, and each request to S3 waits for the endpoint's latency. The
 plugin reads through backuplib's `ChainDecoder`, which keeps decoded blocks for
 the requests that follow and fetches the next ones on `threads` threads, so that
 fetches overlap and Zstd and AES run on several cores:
@@ -113,6 +113,12 @@ fetches overlap and Zstd and AES run on several cores:
   while requests follow each other. Blocks a long sequential read goes through
   are the first to be evicted, so that a large file read once keeps the blocks
   random reads come back to.
+
+On S3, blocks fetched ahead that lie next to each other in a data file are read
+with one request of up to 4 MiB. A backup is written in the order of the disk, so
+this takes about ten times fewer requests for the full backup of a VM. When such
+a request fails, the log names the blocks it was for, and each is read again on
+its own when the disk is read there.
 
 Each S3 request waits for the endpoint's latency, so more of them in flight pay
 off there: in the lab, reading a chain from MinIO took about half as long with 8
@@ -139,8 +145,9 @@ in the foreground (`-f`, or with `--run`), and to syslog in the background. A
 failed read is an I/O error to the client. With `-v`, nbdkit also shows the
 plugin's debug lines, among them the size of the chain when it is opened and,
 at exit, how many reads it served, how many stored blocks it decoded, how many
-of those were fetched ahead and never read, how often a decoded block was found
-and how often a request waited for one being fetched.
+of those were fetched ahead and never read, how often a decoded block was found,
+how often a request waited for one being fetched, and how many bytes it read from
+the repository with how many reads.
 
 ## Proxmox VE restores
 

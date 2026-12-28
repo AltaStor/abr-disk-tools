@@ -15,6 +15,7 @@
 #include <memory>
 #include <vector>
 
+#include "abr_check.h"
 #include "plat.h"
 #include "tool_backup.h"
 #include "tool_entries.h"
@@ -602,22 +603,23 @@ int Tool::runVerify(const std::string& programName, int argc, char* argv[])
     // Every range is checked rather than stopping at the first bad one,
     // so a single run reports the full extent of the damage.
     ProgressPrinter progress(total, options.json);
-    std::vector<char> tempBuf;
     uint32_t corrupt = 0;
+    const uint32_t threads = options.readThreads.value_or(Chain::defaultReadOptions(options.storage.mode).threads);
 
-    for (uint32_t i = 0; i < ranges.size(); ++i) {
-        if (interrupted()) {
-            pRestore->close();
-            return 1;
-        }
-
-        if (!pRestore->checkDataRange(i, tempBuf)) {
+    const auto onRange = [&](uint32_t i, bool intact) {
+        if (!intact) {
             std::cerr << "Error: data range " << i << " at offset " << ranges[i].offset << " ("
                       << ranges[i].length << " bytes) is corrupt\n";
             corrupt++;
         }
 
         progress.advance(ranges[i].length);
+    };
+
+    if (!Abr::checkDataRanges(*pRestore, threads, Plat::interruptRequested, onRange)) {
+        interrupted();
+        pRestore->close();
+        return 1;
     }
 
     progress.finish();

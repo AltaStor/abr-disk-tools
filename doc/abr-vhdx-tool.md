@@ -314,7 +314,7 @@ abr-vhdx-tool.exe restore [options]
 | `-k`, `--key` | `KEY` | Decryption key. Required if the backup was made with `--key`; omit for an unencrypted backup. A missing or wrong key is refused before the target is opened, so no virtual disk is created for it. |
 | `-f`, `--force` | — | Apply an incremental backup, or a chain that starts with one, onto a target that already holds its parent. |
 | `--read-threads` | `0`–`64` | Threads that fetch and decode the chain's stored blocks ahead of the restore. `0` reads each block when it is needed. Default: `8` for a chain on S3, `4` otherwise. |
-| `--read-ahead` | `0`–`256` | The most stored blocks fetched ahead at a time. Default: `16` for a chain on S3, `8` otherwise. |
+| `--read-ahead` | `0`–`256` | The most stored blocks fetched ahead at a time. Default: `16` for a chain on S3, `8` otherwise. On S3, small blocks are fetched further ahead, as many as take the memory of this many of the largest. |
 
 Plus the [storage options](#storage-options) and, when restoring to a virtual
 disk, the [virtual disk options](#virtual-disk-hyper-v-options).
@@ -422,7 +422,7 @@ abr-vhdx-tool.exe copy [options]
 | `--retention` | `DAYS` | How long `--immutable` holds it, in days. |
 | `--retention-till` | `DATE` | Hold it until this moment in UTC instead, as for [backup](#backup). Mutually exclusive with `--retention`. |
 | `--read-threads` | `0`–`64` | Threads that fetch and decode the chain's stored blocks ahead of the copy. `0` reads each block when it is needed. Default: `8` for a chain on S3, `4` otherwise. |
-| `--read-ahead` | `0`–`256` | The most stored blocks fetched ahead at a time. Default: `16` for a chain on S3, `8` otherwise. |
+| `--read-ahead` | `0`–`256` | The most stored blocks fetched ahead at a time. Default: `16` for a chain on S3, `8` otherwise. On S3, small blocks are fetched further ahead, as many as take the memory of this many of the largest. |
 
 Plus the [storage options](#storage-options) for the destination, and the
 source storage options below for the chain.
@@ -649,8 +649,14 @@ abr-vhdx-tool.exe verify [options]
 | --- | --- | --- |
 | `-n`, `--name` | `NAME` | Backup name. **Required.** |
 | `-k`, `--key` | `KEY` | Decryption key. Optional — given, it is checked against the backup, and a key that does not decrypt it fails the verify; the data checksums are verified without decrypting, key or no key. |
+| `--read-threads` | `0`–`64` | Threads that read a backup on S3. `0` reads it on one connection. Default: `8`. A backup on file storage is read block by block, whatever is given. |
 
 Plus the [storage options](#storage-options).
+
+On S3, stored blocks that lie next to each other are read with one request of up
+to 4 MiB, several requests at a time. A block that does not pass is read again on
+its own before it is reported, so damage to one block or a failed request does not
+count against the blocks next to it.
 
 Every data range is checked — `verify` does not stop at the first corrupt
 one, so a single run reports the full extent of any damage:

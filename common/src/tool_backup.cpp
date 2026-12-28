@@ -100,6 +100,7 @@ Abr::ChainReadOptions Tool::chainReadOptions(const CommonOptions& options, const
     read.mode = Abr::ChainReadMode::ReadAhead;
     read.threads = options.readThreads.value_or(read.threads);
     read.readAhead = options.readAhead.value_or(read.readAhead);
+    read.stopRequested = Plat::interruptRequested;
     return read;
 }
 
@@ -126,6 +127,9 @@ bool Tool::copyChainToBackup(BackupChain& chain, const std::vector<MergedPiece>&
             }
 
             if (!decoder.read(piece.origOffset + done, count, buf.data())) {
+                if (interrupted()) {
+                    return false;
+                }
                 std::cerr << "Error: failed to read " << count << " bytes at offset " << (piece.origOffset + done)
                           << " of the chain\n";
                 return false;
@@ -171,6 +175,9 @@ bool Tool::copyChainToDisk(BackupChain& chain, const std::vector<MergedPiece>& p
             }
 
             if (!decoder.read(piece.origOffset + done, count, buf.data())) {
+                if (interrupted()) {
+                    return false;
+                }
                 std::cerr << "Error: failed to read " << count << " bytes at offset " << (piece.origOffset + done)
                           << " of the chain\n";
                 return false;

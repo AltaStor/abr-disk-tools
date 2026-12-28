@@ -411,9 +411,10 @@ namespace
         }
         const Abr::ChainReadStats stats = g_server->reader.stats();
         nbdkit_debug("served %" PRIu64 " reads, decoded %" PRIu64 " stored blocks, %" PRIu64 " of them ahead and %"
-                     PRIu64 " never read, found %" PRIu64 " decoded, waited for %" PRIu64,
+                     PRIu64 " never read, found %" PRIu64 " decoded, waited for %" PRIu64 ", read %" PRIu64
+                     " bytes from the repository with %" PRIu64 " reads",
                      g_server->reads, stats.chunkLoads, stats.prefetched, stats.prefetchUnused, stats.hits,
-                     stats.waits);
+                     stats.waits, stats.bytesRead, stats.storageReads);
 
         guarded("cleanup", 0, [] {
             delete g_server;

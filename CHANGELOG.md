@@ -210,6 +210,15 @@ cherry-pick.
   appended a second copy. Each attempt now starts from the beginning, and a
   metadata download that cannot be written to its target fails instead of
   reporting success.
+- A temporary error of an S3 storage, such as `503 SlowDown` under load, was
+  not tried again for a read shorter than the text of the error, about 150
+  bytes: the almost empty blocks of a disk, and the index of a backup with few
+  blocks. One such answer made `verify` report an intact backup as corrupt and
+  could fail a `restore` or a `copy` with "Failed to flush response stream".
+  A read of any size is now tried again. So is a longer one after an error
+  that only its text tells to be temporary, such as `400 RequestTimeout`.
+  A read that fails in the end names the storage's own error, and an answer
+  of another length than asked for fails the read. (abr-backup-lib)
 - A file repository's failed create, open, write or read now says why, from
   errno, in an `Error:` line, which `--json` reports as the error. A failed
   write used to print a meaningless byte count instead.

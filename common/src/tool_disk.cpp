@@ -79,8 +79,6 @@ int Tool::runBackup(const std::string& programName, int argc, char* argv[])
     bool ok = copyToBackup(*pSource->reader, *pBackup,
                            alignBufferSize(kDefaultChunkSize, geometry.sectorSize), options.json);
 
-    info = pBackup->getInfo();
-
     // On failure this discards everything already written, so a failed run leaves
     // nothing of the backup behind in the repository.
     if (!pBackup->finalizeBackup(!ok)) {
@@ -96,6 +94,9 @@ int Tool::runBackup(const std::string& programName, int argc, char* argv[])
     if (!ok) {
         return 1;
     }
+
+    // Asked now that the backup is complete, since only then its index has a digest
+    info = pBackup->getInfo();
 
     const std::string sourcePath = diskPath(*pTool, options.source);
 

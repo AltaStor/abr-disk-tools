@@ -53,6 +53,21 @@ namespace Chain
     // for why this has to be asked before a restore touches its target.
     bool checkKey(Abr::IRestore& restore, const std::string& name, const std::string& key);
 
+    //
+    // The digest of a backup's index, which whoever recorded it gives back to be sure that the backup is still the one
+    // that was taken. It is a SHA-256 in hex, or kUnknownDigest for a backup it was not recorded for.
+    //
+    constexpr const char* kUnknownDigest = "-";
+
+    // Splits DIGEST[,DIGEST...], one for each backup of a chain in its order. What is wrong with the text goes to error.
+    bool parseIndexDigests(const std::string& text, std::vector<std::string>& digests, std::string& error);
+
+    // Whether the digests given, if any, are as many as the backups they are for
+    bool checkDigestCount(const std::vector<std::string>& digests, size_t backups, std::string& error);
+
+    // Refuses a backup whose index is not the one the digest was recorded for
+    bool checkDigest(Abr::IRestore& restore, const std::string& name, const std::string& digest);
+
     // Every backup of the chain stays open for the whole copy, since a block may
     // have to be read from any of them. Closing them from one place keeps the error
     // paths from having to.
@@ -74,8 +89,10 @@ namespace Chain
 
     bool buildCopyPlan(BackupChain& chain, std::vector<MergedPiece>& plan, uint64_t& total);
 
+    // digests holds the digest of each backup's index, or nothing when none is known.
     bool openChain(Abr::IBackupManager& manager, const StorageOptions& source,
-                   const std::vector<std::string>& names, BackupChain& chain);
+                   const std::vector<std::string>& names, BackupChain& chain,
+                   const std::vector<std::string>& digests = {});
 
     // The largest block any backup of the chain stores, which is as much as one read can use.
     uint32_t chainBufferSize(const BackupChain& chain);

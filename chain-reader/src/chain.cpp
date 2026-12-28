@@ -109,6 +109,48 @@ bool Chain::checkKey(Abr::IRestore& restore, const std::string& name, const std:
     return true;
 }
 
+bool Chain::parseIndexDigests(const std::string& text, std::vector<std::string>& digests, std::string& error)
+{
+    digests.clear();
+
+    for (size_t begin = 0; begin <= text.size();) {
+        const size_t end = std::min(text.find(',', begin), text.size());
+        std::string digest = text.substr(begin, end - begin);
+
+        for (char& c : digest) {
+            c = c >= 'A' && c <= 'F' ? static_cast<char>(c - 'A' + 'a') : c;
+        }
+        if (digest != kUnknownDigest
+            && (digest.size() != 64 || digest.find_first_not_of("0123456789abcdef") != std::string::npos)) {
+            error = "'" + digest + "' is not the digest of an index, which has 64 hexadecimal digits";
+            return false;
+        }
+        digests.push_back(digest);
+        begin = end + 1;
+    }
+    return true;
+}
+
+bool Chain::checkDigestCount(const std::vector<std::string>& digests, size_t backups, std::string& error)
+{
+    if (!digests.empty() && digests.size() != backups) {
+        error = std::to_string(digests.size()) + " index digest(s) given for " + std::to_string(backups)
+            + " backup(s); each backup needs one, or '-' when it has none";
+        return false;
+    }
+    return true;
+}
+
+bool Chain::checkDigest(Abr::IRestore& restore, const std::string& name, const std::string& digest)
+{
+    if (digest == kUnknownDigest || digest == restore.getInfo().indexDigest) {
+        return true;
+    }
+    std::cerr << "Error: backup '" << name << "' is not the one that was recorded: its index was changed or replaced"
+              << " (its digest is " << restore.getInfo().indexDigest << " in place of " << digest << ")\n";
+    return false;
+}
+
 // Works out where every block of the merged image comes from, without reading any data: what the copy loops then do
 // is drive the plan.
 bool Chain::buildCopyPlan(BackupChain& chain, std::vector<MergedPiece>& plan, uint64_t& total)
@@ -125,9 +167,17 @@ bool Chain::buildCopyPlan(BackupChain& chain, std::vector<MergedPiece>& plan, ui
 // applied in turn would have left.
 // That is what lets a repository be kept up to date one new backup at a time.
 bool Chain::openChain(Abr::IBackupManager& manager, const StorageOptions& source,
-               const std::vector<std::string>& names, BackupChain& chain)
+               const std::vector<std::string>& names, BackupChain& chain,
+               const std::vector<std::string>& digests)
 {
-    for (const auto& name : names) {
+    std::string error;
+    if (!checkDigestCount(digests, names.size(), error)) {
+        std::cerr << "Error: " << error << "\n";
+        return false;
+    }
+
+    for (size_t i = 0; i < names.size(); ++i) {
+        const std::string& name = names[i];
         std::shared_ptr<Abr::IRestore> pRestore;
 
         if (!manager.openBackup(source.path, name, pRestore, source.key)) {
@@ -137,6 +187,11 @@ bool Chain::openChain(Abr::IBackupManager& manager, const StorageOptions& source
 
         chain.names.push_back(name);
         chain.backups.push_back(pRestore);
+
+        // Asked before the key: the backup in the place of the right one may have another
+        if (!digests.empty() && !checkDigest(*pRestore, name, digests[i])) {
+            return false;
+        }
 
         // Found now rather than partway through the copy, after the new backup
         // has been created and then has to be discarded again.

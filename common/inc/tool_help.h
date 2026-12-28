@@ -38,6 +38,9 @@ namespace Tool
     void printStorageOptions();
     void printSourceStorageOptions();
 
+    // --index-digest, which 'restore', 'copy' and 'verify' take. names is the option that names the backups.
+    void printIndexDigestOption(const char* names);
+
     // --read-threads and --read-ahead, which 'restore' and 'copy' take.
     void printChainReadOptions();
 

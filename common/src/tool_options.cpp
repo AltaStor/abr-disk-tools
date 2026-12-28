@@ -44,6 +44,8 @@ const Cli::LongOption Tool::kHeadLongOptions[] = {
     {"read-ahead",    Cli::Argument::Required, kOptReadAhead},
     {"recursive",     Cli::Argument::None,     kOptRecursive},
     {"metadata",      Cli::Argument::None,     kOptMetadata},
+    {"index-digest",  Cli::Argument::Required, kOptIndexDigest},
+    {"quick",         Cli::Argument::None,     kOptQuick},
 
     {nullptr,         Cli::Argument::None,     0},
 };
@@ -157,6 +159,15 @@ bool Tool::parseSharedOptions(int argc, char* argv[], const Cli::LongOption* lon
             }
             case kOptRecursive: options.recursive = true; break;
             case kOptMetadata: options.metadata = true; break;
+            case kOptIndexDigest: {
+                std::string error;
+                if (!Chain::parseIndexDigests(arg, options.indexDigests, error)) {
+                    std::cerr << "Error: --index-digest: " << error << "\n";
+                    return false;
+                }
+                break;
+            }
+            case kOptQuick: options.quick = true; break;
 
             case kOptSourceNames:
                 if (!parseBackupNames(arg, options.sourceNames)) {

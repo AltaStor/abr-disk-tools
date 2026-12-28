@@ -223,7 +223,7 @@ bool Tool::openRestoreChain(Abr::IBackupManager& manager, const CommonOptions& o
     const std::vector<std::string> names =
         options.sourceNames.empty() ? std::vector<std::string>{options.storage.name} : options.sourceNames;
 
-    if (!openChain(manager, options.storage, names, chain)) {
+    if (!openChain(manager, options.storage, names, chain, options.indexDigests)) {
         return false;
     }
 

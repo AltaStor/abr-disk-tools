@@ -300,6 +300,47 @@ TEST_F(ChainReaderTest, OpensAFolderTheGroupMayWriteIntoOnlyWhenAllowed)
 }
 #endif
 
+TEST_F(ChainReaderTest, OpensOnlyTheChainThatWasRecorded)
+{
+    writeChain();
+    auto pManager = Chain::openManager(storage());
+    ASSERT_TRUE(pManager);
+
+    std::vector<std::string> digests;
+    for (const std::string name : {"full", "inc1", "inc2"}) {
+        std::shared_ptr<Abr::IRestore> pRestore;
+        ASSERT_TRUE(pManager->openBackup("", name, pRestore));
+        digests.push_back(pRestore->getInfo().indexDigest);
+    }
+
+    const std::vector<std::string> names = {"full", "inc1", "inc2"};
+    const auto opens = [&](const std::vector<std::string>& expected) {
+        Chain::BackupChain chain;
+        return Chain::openChain(*pManager, storage(), names, chain, expected);
+    };
+    EXPECT_TRUE(opens(digests));
+    EXPECT_TRUE(opens({}));
+    EXPECT_TRUE(opens({digests[0], Chain::kUnknownDigest, digests[2]}));
+
+    // Two backups that changed places, and a list that does not name every backup.
+    EXPECT_FALSE(opens({digests[0], digests[2], digests[1]}));
+    EXPECT_FALSE(opens({digests[0], digests[1]}));
+}
+
+TEST_F(ChainReaderTest, ReadsAListOfDigests)
+{
+    const std::string digest(64, 'a');
+    std::vector<std::string> digests;
+    std::string error;
+    EXPECT_TRUE(Chain::parseIndexDigests(digest + ",-," + std::string(64, 'B'), digests, error));
+    EXPECT_EQ((std::vector<std::string>{digest, Chain::kUnknownDigest, std::string(64, 'b')}), digests);
+
+    EXPECT_FALSE(Chain::parseIndexDigests(digest.substr(1), digests, error));
+    EXPECT_FALSE(Chain::parseIndexDigests(digest + ",", digests, error));
+    EXPECT_FALSE(Chain::parseIndexDigests("sha256:" + digest, digests, error));
+    EXPECT_EQ("'sha256:" + digest + "' is not the digest of an index, which has 64 hexadecimal digits", error);
+}
+
 TEST_F(ChainReaderTest, RefusesReadsPastTheEndAndWhenNotOpen)
 {
     Chain::ChainReader unopened;

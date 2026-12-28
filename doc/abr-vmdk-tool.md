@@ -317,6 +317,7 @@ abr-vmdk-tool.sh restore [options]
 | --- | --- | --- |
 | `-n`, `--name` | `NAME` | Backup name. **Required** unless `--source-names` is given. |
 | `--source-names` | `LIST` | Comma-separated chain to restore in one run in place of `--name`: the backup to start from first, full or incremental, then the incrementals taken on top of it in the order they were taken (see below). |
+| `--index-digest` | `LIST` | The digest of the index of each backup in `--name` or `--source-names`, comma-separated and in the same order; `-` stands for a backup whose digest is not known. A backup whose index has another digest is refused before the target is opened. See [the digest of the index](#the-digest-of-the-index). |
 | `-t`, `--target` | `PATH` | Target file or block device to restore to. Required unless `--vmdk` is given. |
 | `-k`, `--key` | `KEY` | Decryption key. Required if the backup was made with `--key`; omit for an unencrypted backup. A missing or wrong key is refused before the target is opened. |
 | `-f`, `--force` | — | Apply an incremental backup, or a chain that starts with one, onto a target that already holds its parent (see below). |
@@ -391,6 +392,7 @@ abr-vmdk-tool.sh copy [options]
 | --- | --- | --- |
 | `-n`, `--name` | `NAME` | Name of the backup to create. **Required.** |
 | `--source-names` | `LIST` | Comma-separated chain to merge: the backup to start from first, full or incremental, then the incrementals taken on top of it in the order they were taken. **Required.** |
+| `--index-digest` | `LIST` | The digest of the index of each backup in `--source-names`, comma-separated and in the same order; `-` stands for a backup whose digest is not known. A backup whose index has another digest is refused before the copy is created. See [the digest of the index](#the-digest-of-the-index). |
 | `-k`, `--key` | `KEY` | Encryption key for the new backup. Optional, and unrelated to the chain's own key — that one is `--source-key`. |
 | `-c`, `--compression` | `0`–`22` | Compression level for the new backup. Default: `3`. |
 | `--immutable` | `none` \| `governance` \| `compliance` | Hold the new backup under S3 Object Lock, as for [backup](#backup). |
@@ -646,6 +648,7 @@ Compression:       zstd level 3
 Stored data size:  3016784896 bytes
 Compression ratio: 0.356124
 Encryption:        none
+Index digest:      9f1c2f6a4b0d77e35c1f8e6209ab4d53718ce4f0a6b2d9853e41c70fb8d2e07a
 Max immutability:  compliance
 Immutability:      none, the backup can be deleted
 ```
@@ -663,6 +666,8 @@ abr-vmdk-tool.sh verify [options]
 | --- | --- | --- |
 | `-n`, `--name` | `NAME` | Backup name. **Required.** |
 | `-k`, `--key` | `KEY` | Decryption key. Optional — given, it is checked against the backup, and a key that does not decrypt it fails the verify; the data checksums are verified without decrypting, key or no key. |
+| `--index-digest` | `DIGEST` | The digest the index of the backup has to have. See [the digest of the index](#the-digest-of-the-index). |
+| `--quick` | — | Check the index, and compare the data file with it by what the storage tells, without reading the data. See [quick verify](#quick-verify). |
 | `--read-threads` | `0`–`64` | Threads that read a backup on S3. `0` reads it on one connection. Default: `8`. A backup on file storage is read block by block, whatever is given. |
 
 Plus the [storage options](#storage-options).
@@ -691,6 +696,64 @@ A corrupt backup is reported as a *result*, not treated as a malfunction: the
 command still exits non-zero, but `--json` still gets one complete result
 document (`intact: false`, `corrupt_ranges` set) rather than an error — see
 [JSON output](#json-output).
+
+Before any of the data is read, every command that opens a backup checks its
+index: the checksums, and that the records describe one data file and parts of
+the disk that do not overlap, and add up to the sizes in the header.
+
+#### The digest of the index
+
+The checksums in a backup find damage. They do not find a change made on
+purpose, since whoever can write to the repository can write them again, nor
+another complete backup in the place of this one. What finds both is a value
+kept somewhere else: the digest of the index, the SHA-256 of the whole
+`<name>.abri`, as `sha256sum` prints it. The index holds a checksum of every
+stored block, so its digest stands for the data as well.
+
+`backup`, `copy` and `empty` report the digest of the backup they wrote as
+`index_digest` under `--json`, and `info` and `verify` the digest of the backup
+they read. Record the first one, and give it to `--index-digest` of `restore`,
+`copy` and `verify`:
+
+```
+$ abr-vmdk-tool.sh restore --folder /srv/backups --source-names web01-sda,web01-sda-inc1 \
+      --index-digest 9f1c…e07a,53b8…4d12 --target /dev/sdb
+Error: backup 'web01-sda' is not the one that was recorded: its index was changed or replaced (its digest is 0f63…91cc in place of 9f1c…e07a)
+```
+
+A digest recorded from `info` later on only tells changes made after that.
+The digest does not cover data that was made to fit the checksums it had. In an
+encrypted backup that cannot be done without the key.
+
+#### Quick verify
+
+`verify --quick` reads no data. It checks the index, and asks the storage for
+the size of the data file and for the checksum it took when the file was
+uploaded, which the index gives as well. That is one request, whatever the size
+of the backup:
+
+```
+$ abr-vmdk-tool.sh verify --quick --mode s3 --folder backups --name web01-sda
+The index of backup 'backups/web01-sda' is in order, and the storage was given the data it describes.
+The data was not read, so this does not tell whether the storage still holds it intact.
+```
+
+It finds a data file that is missing, cut short, or the one of another backup. It
+does **not** find data that went bad in the storage; only `verify` without
+`--quick` does.
+
+Under `--json` the result has `"quick": true` and `data_file`:
+
+| `data_file` | Meaning |
+| --- | --- |
+| `matches` | The storage was given the data the index describes. |
+| `differs` | The data file is another one. The status is `error` and the exit status is not zero. |
+| `not_checked` | The size is right, and the storage has no checksum to compare; `reason` says why. This is not an error. |
+
+S3 storage has the checksum when it supports `CRC32C` checksums of whole objects,
+as AWS S3, MinIO, RustFS and Garage 2 do, and when the backup was uploaded by this
+version or a later one. A folder has none. Garage does not say what its
+checksum is of, so there another value is reported as `not_checked`.
 
 ### remove
 
@@ -882,8 +945,8 @@ $ cat manifests.jsonl
 
 A name that cannot be read does not fail the command, which exits with 1 only
 when the names cannot be listed or `--target` cannot be written. `info` reads
-each backup's index header and leaves its records unread; `verify` is what
-checks a backup.
+each backup's index header and leaves its records unread, so it reports no
+`index_digest`; `verify` is what checks a backup.
 
 With `--target`, `NN%` progress lines go to standard output, followed by a
 summary, or under `--json` by a result document with `count`, `read`,
@@ -962,9 +1025,14 @@ $ abr-vmdk-tool.sh verify --json --folder /srv/backups --name web01-sda
   "data_ranges": 42,
   "corrupt_ranges": 2,
   "bytes_verified": 8471179264,
+  "index_digest": "9f1c2f6a4b0d77e35c1f8e6209ab4d53718ce4f0a6b2d9853e41c70fb8d2e07a",
   "error": "backup is corrupt: 2 of 42 data ranges failed verification"
 }
 ```
+
+With `--index-digest`, `index_matches` says whether the backup is the recorded
+one. If it is not, none of its data is read, and the document has
+`"intact": false` and no counts.
 
 `info`, called on a backup, reports both the backup's own properties and its
 immutability:
@@ -987,6 +1055,7 @@ $ abr-vmdk-tool.sh info --json --folder /srv/backups --name web01-sda
   "compression_ratio": 0.356124,
   "encryption": "AES-256-GCM",
   "key_derivation": "argon2id",
+  "index_digest": "9f1c2f6a4b0d77e35c1f8e6209ab4d53718ce4f0a6b2d9853e41c70fb8d2e07a",
   "immutability_supported": "compliance",
   "immutability": "none"
 }

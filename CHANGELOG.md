@@ -8,6 +8,35 @@ cherry-pick.
 
 ## Unreleased
 
+### Added
+
+- `backup`, `copy`, `empty`, `info` and `verify` report the SHA-256 of the whole
+  index of a backup, as `index_digest` under `--json`. `restore`, `copy` and
+  `verify` take it back with `--index-digest`, and `nbdkit-abr-plugin` with
+  `index-digest=`: a backup whose index has another digest is refused before any
+  target is opened. The index holds a checksum of every stored block, and a
+  change of it with matching checksums, or another complete backup in its
+  place, passed `verify` and restored wrong data. (abr-backup-lib)
+- `verify --quick` checks the index and compares the data file with it, in one
+  request and without reading the data, by its size and by the checksum that S3
+  storage keeps. It proves that the right data was stored, and not that the
+  storage still holds it intact. Backups on S3 are uploaded with a CRC32C of
+  each part and of the whole object for that. Storage that does not support
+  them works as before, and the check says that the data was not compared.
+  (abr-backup-lib)
+
+### Fixed
+
+- A backup is refused when the records of its index have no length, lie outside
+  of the disk, overlap, leave gaps in the data file, or do not add up to the
+  sizes in the header. Its checksums alone said that it was good, and a restore
+  left such blocks out. (abr-backup-lib)
+- The size of an index was computed in 32 bits, so a backup of 134,217,728
+  stored blocks or more would have been written as one without most of its data.
+  Sizes take 64 bits now, an index is read in pieces, and a backup that needs
+  more than 134,217,727 blocks fails with a message and leaves nothing behind.
+  (abr-backup-lib)
+
 ### Changed
 
 - Stored blocks of a backup on S3 that lie next to each other are read with one

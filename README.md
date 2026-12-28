@@ -275,7 +275,9 @@ without a hypervisor on a VMDK made with `qemu-img`, through the launcher with
 [test/nbd/test-nbd-tool.sh](test/nbd/test-nbd-tool.sh): a full backup, an
 incremental from a QEMU dirty bitmap and one with no changes, an encrypted
 backup, and restores of the chains, against a `qemu-storage-daemon` export of a
-qcow2 image, the way Proxmox VE exports a disk to a backup provider.
+qcow2 image, the way Proxmox VE exports a disk to a backup provider. It also
+changes indexes together with their checksums, with
+[test/forge-index.py](test/forge-index.py), which `--index-digest` has to find.
 
 `nbdkit-abr-plugin` has an end-to-end test that `ctest --preset linux` runs, in
 [test/nbdkit/test-nbdkit-plugin.sh](test/nbdkit/test-nbdkit-plugin.sh): a full and

@@ -33,6 +33,7 @@ to nbdkit's: the version of the tools built with it.
 | `folder` | `DIR` or `BUCKET` | The repository folder, or the bucket with `mode=s3`. **Required.** A relative folder is taken from the directory nbdkit starts in. |
 | `path` | `PATH` | The subfolder of the backups in the repository, as the tools' `--path`. |
 | `chain` | `NAME[,NAME...]` | The backups to serve: a full backup, then the incrementals taken on top of it, in the order they were taken, as the tools' `--source-names`. **Required.** |
+| `index-digest` | `DIGEST[,DIGEST...]` | The digest of the index of each backup in `chain`, in the same order, as the tools' `--index-digest`; `-` stands for one that is not known. A backup whose index has another digest is not served. See [the digest of the index](abr-vmdk-tool.md#the-digest-of-the-index). |
 | `mode` | `file` \| `s3` | Where the repository is. Default: `file`. |
 | `key` | `KEY` | The decryption key, for a chain made with a key. See [Secrets](#secrets). |
 | `endpoint` | `URL` | S3 endpoint. |
@@ -128,7 +129,7 @@ first request, after nbdkit has forked.
 
 ## Opening the chain and errors
 
-The chain is opened, and its key checked, once, before nbdkit serves anything:
+The chain is opened, and its indexes and its key checked, once, before nbdkit serves anything:
 
 - **On a file repository,** before nbdkit forks into the background, writes
   its pidfile or starts its `--run` command. A chain that does not open stops

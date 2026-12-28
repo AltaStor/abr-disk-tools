@@ -83,6 +83,11 @@ void Tool::addBackupInfo(JsonFields& json, const Abr::BackupInfo& info)
     if (info.encryption) {
         json.addString("key_derivation", info.keyWrap == Abr::KEY_WRAP_ARGON2ID ? "argon2id" : "sha256");
     }
+
+    // What --index-digest takes. Not known where only the header of a backup was read.
+    if (!info.indexDigest.empty()) {
+        json.addString("index_digest", info.indexDigest);
+    }
 }
 
 // The immutability of the storage folder, which 'info' reports both on its own

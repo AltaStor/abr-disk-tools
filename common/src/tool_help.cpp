@@ -85,6 +85,15 @@ void Tool::printChainReadOptions()
               << "                          the memory of this many large ones\n";
 }
 
+void Tool::printIndexDigestOption(const char* names)
+{
+    std::cout << "      --index-digest LIST Digest of the index of each backup in " << names << ",\n"
+              << "                          as 'index_digest' of the JSON result of backup,\n"
+              << "                          copy, empty and info gives it, or '-' for a backup\n"
+              << "                          whose digest is not known. A backup whose index has\n"
+              << "                          another digest is refused\n";
+}
+
 void Tool::printCopyHelp(const std::string& programName)
 {
     std::cout << "Usage: " << programName << " copy [options]\n\n"
@@ -106,8 +115,9 @@ void Tool::printCopyHelp(const std::string& programName)
               << "  -n, --name NAME         Name of the backup to create (required)\n"
               << "      --source-names LIST Comma-separated chain to merge, the backup to\n"
               << "                          start from first and the incrementals on top of\n"
-              << "                          it in the order they were taken (required)\n"
-              << "  -k, --key KEY           Encryption key for the new backup (optional)\n"
+              << "                          it in the order they were taken (required)\n";
+    printIndexDigestOption("--source-names");
+    std::cout << "  -k, --key KEY           Encryption key for the new backup (optional)\n"
               << "  -c, --compression NUM   Compression level 0-" << kMaxCompression
               << " for the new backup\n"
               << "      --immutable MODE    Hold the new backup in 'governance' or\n"
@@ -190,7 +200,14 @@ void Tool::printVerifyHelp(const std::string& programName)
               << "  -n, --name NAME         Backup name (required)\n"
               << "  -k, --key KEY           Decryption key, to also check that it decrypts\n"
               << "                          the backup; the data checksums are verified\n"
-              << "                          without decrypting (optional)\n"
+              << "                          without decrypting (optional)\n";
+    printIndexDigestOption("--name");
+    std::cout << "      --quick             Check the index, and compare it with the size and\n"
+              << "                          the checksum the storage keeps of the data file,\n"
+              << "                          without reading the data. That proves that the right\n"
+              << "                          data was stored, and not that the storage still\n"
+              << "                          holds it intact. Only S3 storage that supports\n"
+              << "                          checksums of whole objects has one to compare\n"
               << "      --read-threads NUM  Threads that read a backup on S3, 0-" << kMaxReadThreads << ", 0 for\n"
               << "                          none (default: 8)\n\n";
     printStorageOptions();

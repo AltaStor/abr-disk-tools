@@ -12,8 +12,8 @@
 # block size nbdinfo reports, an encrypted chain with its key from a file descriptor and from a file, the S3 credentials
 # from file descriptors, a read-only repository, nbdkit in the background with a pidfile and a relative folder, the
 # version and the exported symbols, and the refusals: a chain that does not open stops nbdkit before its pidfile, a
-# wrong or missing key, a chain that starts with an incremental or holds a full later on, and parameters that are
-# missing, unknown or wrong.
+# wrong or missing key, a chain that starts with an incremental or holds a full later on, a backup whose index was
+# changed together with its checksums, and parameters that are missing, unknown or wrong.
 #
 set -euo pipefail
 
@@ -21,6 +21,7 @@ tool=$(realpath "$1")
 plugin=$(realpath "$2")
 dir=$3
 signer=$(realpath "$(dirname "$0")/../s3-signer.py")
+forge=$(realpath "$(dirname "$0")/../forge-index.py")
 
 rm -rf "$dir"
 mkdir -p "$dir"
@@ -225,6 +226,22 @@ if nbdkit -f -r -U "$PWD/bad.sock" -P "$PWD/bad.pid" "$plugin" folder=repo chain
 fi
 [ -e bad.pid ] && fail "nbdkit wrote its pidfile although the chain did not open"
 grep -qF "failed to open backup 'nosuch'" nosuch.err || fail "missing backup message: $(cat nosuch.err)"
+
+step "the digests of the indexes"
+digest() { sha256sum "repo/$1.abri" | cut -d ' ' -f 1; }
+digests=$(digest full),-,$(digest inc2)
+read_back r-digest.raw folder=repo chain=full,inc1,inc2 index-digest="$digests" || fail "reading with the digests failed"
+cmp -s r-digest.raw inc2.raw || fail "the chain read with the digests differs from the disk"
+mkdir -m 750 forged
+cp repo/*.abri repo/*.abrd forged
+python3 "$forge" swap forged/full.abri
+serve true folder=forged chain=full,inc1,inc2 || fail "the changed index was found without a digest"
+refused "a changed index" "backup 'full' is not the one that was recorded" folder=forged chain=full,inc1,inc2 \
+    index-digest="$digests"
+refused "too few digests" "index-digest: 1 index digest(s) given for 2 backup(s)" folder=repo chain=full,inc1 \
+    index-digest="$(digest full)"
+refused "a digest of another form" "index-digest: 'crc32c' is not the digest of an index" folder=repo chain=full \
+    index-digest=crc32c
 
 step "refusals"
 refused "a wrong key" "the key does not decrypt backup 'efull'" folder=repo chain=efull key=wrong-key

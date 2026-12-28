@@ -184,8 +184,9 @@ void printRestoreHelp(const std::string& programName)
               << "                          of --name: the backup to start from first, then\n"
               << "                          the incrementals on top of it in the order they\n"
               << "                          were taken. Each block is written once, as the\n"
-              << "                          last backup that changed it holds it\n"
-              << "  -t, --target PATH       Target file to restore to (required unless --vmdk)\n"
+              << "                          last backup that changed it holds it\n";
+    printIndexDigestOption("--name or --source-names");
+    std::cout << "  -t, --target PATH       Target file to restore to (required unless --vmdk)\n"
               << "  -k, --key KEY           Decryption key (optional)\n"
               << "  -f, --force             Apply an incremental backup, or a chain that\n"
               << "                          starts with one, onto a target that already\n"

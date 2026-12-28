@@ -7,8 +7,9 @@
 // chain restores to. The chain is read through ChainReader, so a block comes from the newest backup that holds it, as
 // in a restore of the whole chain with the tools.
 //
-//   nbdkit -r -U SOCKET nbdkit-abr-plugin.so folder=DIR [path=PATH] chain=FULL[,INCREMENTAL...] [key=-FD]
-//          [read-mode=ahead|cache] [threads=N] [read-ahead=N] [cache-size=SIZE] [cache-chunks=N]
+//   nbdkit -r -U SOCKET nbdkit-abr-plugin.so folder=DIR [path=PATH] chain=FULL[,INCREMENTAL...]
+//          [index-digest=DIGEST[,DIGEST...]] [key=-FD] [read-mode=ahead|cache] [threads=N] [read-ahead=N]
+//          [cache-size=SIZE] [cache-chunks=N]
 //
 // read-mode=ahead, the default, suits a restore that reads the disk once from start to end. read-mode=cache suits
 // random access, as file-level restore reads the disk: decoded chunks are kept for the reads that come back to them.
@@ -106,6 +107,7 @@ namespace
     struct Config {
         Chain::StorageOptions storage;
         std::vector<std::string> names;
+        std::vector<std::string> digests; // of the indexes of the chain, empty when none is known
         std::string s3Parameter;
         Abr::ChainReadOptions read;
         // Given or not: without them the threads and read-ahead depend on the storage mode.
@@ -254,6 +256,12 @@ namespace
                 storage.path = value;
             } else if (name == "chain") {
                 return readChain(value, config.names);
+            } else if (name == "index-digest") {
+                std::string error;
+                if (!Chain::parseIndexDigests(value, config.digests, error)) {
+                    nbdkit_error("index-digest: %s", error.c_str());
+                    return -1;
+                }
             } else if (name == "mode") {
                 storage.mode = value;
             } else if (name == "key") {
@@ -319,6 +327,11 @@ namespace
                 nbdkit_error("chain is required: the full backup, then the incrementals on top of it, comma-separated");
                 return -1;
             }
+            std::string error;
+            if (!Chain::checkDigestCount(config.digests, config.names.size(), error)) {
+                nbdkit_error("index-digest: %s", error.c_str());
+                return -1;
+            }
             if (storage.mode != "file" && storage.mode != "s3") {
                 nbdkit_error("mode must be 'file' or 's3'");
                 return -1;
@@ -357,7 +370,7 @@ namespace
             }
 
             auto pChain = std::make_unique<Chain::BackupChain>();
-            if (!Chain::openChain(*pServer->manager, config.storage, config.names, *pChain)) {
+            if (!Chain::openChain(*pServer->manager, config.storage, config.names, *pChain, config.digests)) {
                 return -1;
             }
 
@@ -524,6 +537,9 @@ namespace
             "path=PATH            Subfolder of the backups in the repository.\n"
             "chain=NAME[,NAME...] (required) The full backup, then the incrementals on top of it,\n"
             "                     in the order they were taken.\n"
+            "index-digest=DIGEST[,DIGEST...]\n"
+            "                     The digest of the index of each backup in chain, as the disk tools report\n"
+            "                     it, or '-' for one that is not known. Another index is refused.\n"
             "mode=file|s3         Repository storage (default: file).\n"
             "key=KEY              Decryption key. -FD reads it from file descriptor FD, +FILE from a file.\n"
             "endpoint=URL region=REGION access-key=KEY secret-key=KEY aws-profile=NAME\n"

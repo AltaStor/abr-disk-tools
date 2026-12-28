@@ -81,6 +81,12 @@ namespace Tool
         // A storage folder that its group may write into.
         kOptGroupWrite,
 
+        // The recorded digest of each index that 'restore', 'copy' and 'verify' read.
+        kOptIndexDigest,
+
+        // 'verify' without a read of the data.
+        kOptQuick,
+
         // Reserved: the library will never use a value at or above this, and
         // leaves room below it to add one. A tool's enum starts here.
         kOptToolFirst = 512,
@@ -118,6 +124,10 @@ namespace Tool
         // the backup to start from first, then each incremental on top of the one before it.
         std::vector<std::string> sourceNames;
 
+        // What the index of each of these backups has to be, in the same order; empty when nothing is known of them.
+        // See Chain::checkDigest.
+        std::vector<std::string> indexDigests;
+
         // The backup 'empty' goes on top of, in the storage the plain storage options describe.
         std::string parent;
 
@@ -148,6 +158,9 @@ namespace Tool
         // 'list' descends into subfolders, and shows names that hold metadata with or without a backup.
         bool recursive = false;
         bool metadata = false;
+
+        // 'verify' checks the index, and asks the storage about the data instead of reading it.
+        bool quick = false;
 
         // The secrets come on standard input rather than on the command line,
         // which every process on the host can read. See readStdinKeys.

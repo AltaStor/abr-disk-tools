@@ -310,6 +310,7 @@ abr-vhdx-tool.exe restore [options]
 | --- | --- | --- |
 | `-n`, `--name` | `NAME` | Backup name. **Required** unless `--source-names` is given. |
 | `--source-names` | `LIST` | Comma-separated chain to restore in one run in place of `--name`: the backup to start from first, full or incremental, then the incrementals taken on top of it in the order they were taken (see below). |
+| `--index-digest` | `LIST` | The digest of the index of each backup in `--name` or `--source-names`, comma-separated and in the same order; `-` stands for a backup whose digest is not known. A backup whose index has another digest is refused before the target is opened or created. See [the digest of the index](abr-vmdk-tool.md#the-digest-of-the-index). |
 | `-t`, `--target` | `PATH` | Target file, disk or volume to restore to. Required unless `--vhdx` is given. |
 | `-k`, `--key` | `KEY` | Decryption key. Required if the backup was made with `--key`; omit for an unencrypted backup. A missing or wrong key is refused before the target is opened, so no virtual disk is created for it. |
 | `-f`, `--force` | — | Apply an incremental backup, or a chain that starts with one, onto a target that already holds its parent. |
@@ -416,6 +417,7 @@ abr-vhdx-tool.exe copy [options]
 | --- | --- | --- |
 | `-n`, `--name` | `NAME` | Name of the backup to create. **Required.** |
 | `--source-names` | `LIST` | Comma-separated chain to merge: the backup to start from first, full or incremental, then the incrementals taken on top of it in the order they were taken. **Required.** |
+| `--index-digest` | `LIST` | The digest of the index of each backup in `--source-names`, comma-separated and in the same order; `-` stands for a backup whose digest is not known. A backup whose index has another digest is refused before the copy is created. See [the digest of the index](abr-vmdk-tool.md#the-digest-of-the-index). |
 | `-k`, `--key` | `KEY` | Encryption key for the new backup. Optional, and unrelated to the chain's own key — that one is `--source-key`. |
 | `-c`, `--compression` | `0`–`22` | Compression level for the new backup. |
 | `--immutable` | `none` \| `governance` \| `compliance` | Hold the new backup under S3 Object Lock, as for [backup](#backup). |
@@ -632,6 +634,7 @@ Compression:       zstd level 3
 Stored data size:  3016784896 bytes
 Compression ratio: 0.356124
 Encryption:        none
+Index digest:      9f1c2f6a4b0d77e35c1f8e6209ab4d53718ce4f0a6b2d9853e41c70fb8d2e07a
 Max immutability:  none
 Immutability:      none, the backup can be deleted
 ```
@@ -649,6 +652,8 @@ abr-vhdx-tool.exe verify [options]
 | --- | --- | --- |
 | `-n`, `--name` | `NAME` | Backup name. **Required.** |
 | `-k`, `--key` | `KEY` | Decryption key. Optional — given, it is checked against the backup, and a key that does not decrypt it fails the verify; the data checksums are verified without decrypting, key or no key. |
+| `--index-digest` | `DIGEST` | The digest the index of the backup has to have. See [the digest of the index](abr-vmdk-tool.md#the-digest-of-the-index). |
+| `--quick` | — | Check the index, and compare the data file with it by what the storage tells, without reading the data. It finds a data file that is not the one of the backup, and does not find data that went bad in the storage. See [quick verify](abr-vmdk-tool.md#quick-verify). |
 | `--read-threads` | `0`–`64` | Threads that read a backup on S3. `0` reads it on one connection. Default: `8`. A backup on file storage is read block by block, whatever is given. |
 
 Plus the [storage options](#storage-options).
@@ -919,6 +924,7 @@ exit status:
   "data_ranges": 42,
   "corrupt_ranges": 2,
   "bytes_verified": 8471179264,
+  "index_digest": "9f1c2f6a4b0d77e35c1f8e6209ab4d53718ce4f0a6b2d9853e41c70fb8d2e07a",
   "error": "backup is corrupt: 2 of 42 data ranges failed verification"
 }
 ```

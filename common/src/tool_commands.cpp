@@ -106,7 +106,7 @@ int Tool::runCopy(const std::string& programName, int argc, char* argv[])
     }
 
     BackupChain chain;
-    if (!openChain(*pSourceManager, source, options.sourceNames, chain)) {
+    if (!openChain(*pSourceManager, source, options.sourceNames, chain, options.indexDigests)) {
         return 1;
     }
 
@@ -158,8 +158,6 @@ int Tool::runCopy(const std::string& programName, int argc, char* argv[])
     bool ok = copyChainToBackup(chain, plan, total, *pBackup, alignBufferSize(bufferSize, base.sectorSize),
                                 options.json, chainReadOptions(options, source.mode));
 
-    info = pBackup->getInfo();
-
     // On failure this discards everything already written, so a failed run
     // leaves nothing of the copy behind in the repository.
     if (!pBackup->finalizeBackup(!ok)) {
@@ -175,6 +173,9 @@ int Tool::runCopy(const std::string& programName, int argc, char* argv[])
     if (!ok) {
         return 1;
     }
+
+    // Asked now that the backup is complete, since only then its index has a digest
+    info = pBackup->getInfo();
 
     if (options.json) {
         JsonObject json("copy", "ok");
@@ -276,12 +277,12 @@ int Tool::runEmpty(const std::string& programName, int argc, char* argv[])
         return 1;
     }
 
-    info = pBackup->getInfo();
-
     if (!pBackup->finalizeBackup(false)) {
         std::cerr << "Error: failed to finalize backup '" << options.storage.name << "'\n";
         return 1;
     }
+
+    info = pBackup->getInfo();
 
     if (options.json) {
         JsonObject json("empty", "ok");
@@ -540,13 +541,79 @@ int Tool::runInfo(const std::string& programName, int argc, char* argv[])
                                               : "does not decrypt the backup")
                       << "\n";
         }
-        std::cout << "Max immutability:  "
+        std::cout << "Index digest:      " << info.indexDigest << "\n"
+                  << "Max immutability:  "
                   << Abr::immutabilityModeName(folder.m_immutabilitySupported) << "\n"
                   << "Immutability:      " << backupImmutability(info) << "\n";
     }
 
     pRestore->close();
     return 0;
+}
+
+// Reports a backup whose index is not the one that was recorded for it. As with corrupt data that is a result of
+// the check, told through the same document as any other.
+static int reportForeignIndex(const Tool::CommonOptions& options, const Abr::BackupInfo& info)
+{
+    if (options.json) {
+        Tool::JsonObject json("verify", "error");
+        json.addString("backup", Tool::backupLocation(options.storage));
+        json.addString("name", options.storage.name);
+        json.addBool("intact", false);
+        json.addBool("index_matches", false);
+        json.addString("index_digest", info.indexDigest);
+        json.addString("error", "backup '" + options.storage.name
+                                    + "' is not the one that was recorded: its index was changed or replaced");
+    }
+    return 1;
+}
+
+// The check that reads none of the data: the index was checked when the backup was opened, and the storage tells what
+// it knows about the data file.
+static int runQuickVerify(const Tool::CommonOptions& options, Abr::IRestore& restore)
+{
+    const std::string location = Tool::backupLocation(options.storage);
+    std::string reason;
+    const Abr::DataFileCheck check = restore.checkDataFile(reason);
+
+    if (check == Abr::DataFileCheck::FAILED) {
+        std::cerr << "Error: failed to check the data of backup '" << options.storage.name << "': " << reason << "\n";
+        return 1;
+    }
+
+    const bool differs = check == Abr::DataFileCheck::DIFFERS;
+    const std::string error = "the data of backup '" + options.storage.name + "' is not the data it was made with: "
+        + reason;
+
+    if (options.json) {
+        Tool::JsonObject json("verify", differs ? "error" : "ok");
+        json.addString("backup", location);
+        json.addString("name", options.storage.name);
+        json.addBool("quick", true);
+        json.addString("data_file", differs                                        ? "differs"
+                                    : check == Abr::DataFileCheck::MATCHES ? "matches"
+                                                                           : "not_checked");
+        if (check == Abr::DataFileCheck::NOT_CHECKED) {
+            json.addString("reason", reason);
+        }
+        json.addString("index_digest", restore.getInfo().indexDigest);
+        if (!options.indexDigests.empty() && options.indexDigests.front() != Chain::kUnknownDigest) {
+            json.addBool("index_matches", true);
+        }
+        if (differs) {
+            json.addString("error", error);
+        }
+    } else if (differs) {
+        std::cerr << "Error: " << error << "\n";
+    } else if (check == Abr::DataFileCheck::MATCHES) {
+        std::cout << "The index of backup '" << location << "' is in order, and the storage was given the data it "
+                  << "describes.\n"
+                  << "The data was not read, so this does not tell whether the storage still holds it intact.\n";
+    } else {
+        std::cout << "The index of backup '" << location << "' is in order. Its data was not checked: " << reason
+                  << ".\n";
+    }
+    return differs ? 1 : 0;
 }
 
 int Tool::runVerify(const std::string& programName, int argc, char* argv[])
@@ -567,6 +634,11 @@ int Tool::runVerify(const std::string& programName, int argc, char* argv[])
         printVerifyHelp(programName);
         return 1;
     }
+    std::string digestError;
+    if (!Chain::checkDigestCount(options.indexDigests, 1, digestError)) {
+        std::cerr << "Error: --index-digest: " << digestError << "\n";
+        return 1;
+    }
 
     auto pManager = openManager(options.storage);
     if (!pManager) {
@@ -580,12 +652,24 @@ int Tool::runVerify(const std::string& programName, int argc, char* argv[])
         return 1;
     }
 
+    const bool digestGiven = !options.indexDigests.empty() && options.indexDigests.front() != Chain::kUnknownDigest;
+    if (digestGiven && !Chain::checkDigest(*pRestore, options.storage.name, options.indexDigests.front())) {
+        pRestore->close();
+        return reportForeignIndex(options, pRestore->getInfo());
+    }
+
     // The checksums below are verified without decrypting, so a key given
     // here is only worth anything if it is tried.
     if (!options.storage.key.empty()
         && !checkKey(*pRestore, options.storage.name, options.storage.key)) {
         pRestore->close();
         return 1;
+    }
+
+    if (options.quick) {
+        const int status = runQuickVerify(options, *pRestore);
+        pRestore->close();
+        return status;
     }
 
     std::vector<Abr::Range> ranges;
@@ -636,6 +720,10 @@ int Tool::runVerify(const std::string& programName, int argc, char* argv[])
         json.addNumber("data_ranges", ranges.size());
         json.addNumber("corrupt_ranges", corrupt);
         json.addNumber("bytes_verified", total);
+        json.addString("index_digest", pRestore->getInfo().indexDigest);
+        if (digestGiven) {
+            json.addBool("index_matches", true);
+        }
         if (corrupt) {
             json.addString("error", "backup is corrupt: " + std::to_string(corrupt) + " of "
                                         + std::to_string(ranges.size())

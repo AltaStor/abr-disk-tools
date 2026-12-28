@@ -13,12 +13,15 @@
 # ahead, a copy of the chain, the JSON results, a backup stopped after its output reader went away, and the refusals of
 # a missing bitmap, an incremental without --nbd, NBD options on a restore and wrong --read-threads and --read-ahead.
 # Also 'info --recursive' and 'meta_load --recursive', with a blob that cannot be read among the others.
+# Also the digest of the index: that every command reports it, and that verify, restore and copy refuse a backup whose
+# index was changed together with its checksums; and 'verify --quick'.
 #
 set -euo pipefail
 
 tool=$1
 dir=$2
 signer=$(realpath "$(dirname "$0")/../s3-signer.py")
+forge=$(realpath "$(dirname "$0")/../forge-index.py")
 
 rm -rf "$dir"
 mkdir -p "$dir"
@@ -272,6 +275,90 @@ if [ "$(id -u)" -ne 0 ]; then
         || fail "unreadable reason: $(cat denied.jsonl)"
     chmod 600 repo/job/vm/s2/manifest.abrm
 fi
+
+step "the digest of the index"
+digest() { sha256sum "repo/$1.abri" | cut -d ' ' -f 1; }
+for name in full inc1 inc3 merged enc; do
+    [ "$(json $name.json 'd["index_digest"]')" = "$(digest $name)" ] || fail "digest reported for $name"
+    "$tool" info --json --folder repo --name $name > digest.json || fail "info of $name: $(cat digest.json)"
+    [ "$(json digest.json 'd["index_digest"]')" = "$(digest $name)" ] || fail "digest info gives for $name"
+done
+"$tool" info --folder repo --name full | grep -q "^Index digest:  *$(digest full)$" || fail "digest in the text of info"
+chain=full,inc1,inc2,inc3
+digests=$(digest full),$(digest inc1),-,$(digest inc3)
+restore --source-names $chain --index-digest "$digests" --target r-digest.raw > r-digest.json \
+    || fail "restore with the digests: $(cat r-digest.json)"
+cmp -s r-digest.raw inc1.raw || fail "the chain restored with the digests differs from the disk"
+"$tool" copy --json --folder repo --source-names $chain --index-digest "$digests" --name merged2 > merged2.json \
+    || fail "copy with the digests: $(cat merged2.json)"
+"$tool" verify --json --folder repo --name full --index-digest "$(digest full)" > v-full.json \
+    || fail "verify with the digest: $(cat v-full.json)"
+[ "$(json v-full.json '(d["intact"], d["index_matches"], d["index_digest"])')" = "(True, True, '$(digest full)')" ] \
+    || fail "verify with the digest: $(cat v-full.json)"
+
+# Each change of the index comes with checksums that match it. Without the digest the first two pass for a good backup.
+for change in drop swap no-length; do
+    step "an index changed by '$change'"
+    recorded=$(digest full)
+    rm -rf forged && mkdir -m 750 forged && cp repo/full.abri repo/full.abrd repo/inc1.abri repo/inc1.abrd forged
+    python3 "$forge" $change forged/full.abri
+
+    if "$tool" verify --json --folder forged --name full > v-plain.json 2>&1; then
+        [ $change != no-length ] || fail "a block without a length passed verify"
+    else
+        [ $change = no-length ] || fail "verify without the digest: $(cat v-plain.json)"
+        json v-plain.json 'd["error"]' | grep -q "index record 0 in file full.abri has no length" \
+            || fail "message for a block without a length: $(cat v-plain.json)"
+        continue
+    fi
+
+    if "$tool" verify --json --folder forged --name full --index-digest "$recorded" > v-forged.json 2> v-forged.err
+    then
+        fail "verify passed the changed index"
+    fi
+    [ "$(json v-forged.json '(d["status"], d["intact"], d["index_matches"])')" = "('error', False, False)" ] \
+        || fail "verify of the changed index: $(cat v-forged.json)"
+    json v-forged.json 'd["error"]' | grep -q "backup 'full' is not the one that was recorded" \
+        || fail "message of verify: $(cat v-forged.json)"
+    if "$tool" restore --json --folder forged --source-names full,inc1 --index-digest "$recorded,-" \
+        --target forged.raw > forged.json 2> /dev/null; then
+        fail "restore took the changed index"
+    fi
+    json forged.json 'd["error"]' | grep -q "backup 'full' is not the one that was recorded" \
+        || fail "message of restore: $(cat forged.json)"
+    [ -e forged.raw ] && fail "restore opened its target before it refused the changed index"
+    if "$tool" copy --json --folder forged --source-names full --index-digest "$recorded" --name copied \
+        > copied.json 2> /dev/null; then
+        fail "copy took the changed index"
+    fi
+    [ -e forged/copied.abri ] && fail "copy wrote a backup from the changed index"
+done
+
+step "digests that cannot be used"
+if restore --source-names full,inc1 --index-digest "$(digest full)" --target bad7.raw > /dev/null 2> bad7.err; then
+    fail "a restore with one digest for two backups succeeded"
+fi
+grep -q "1 index digest(s) given for 2 backup(s)" bad7.err || fail "digest count message: $(cat bad7.err)"
+if "$tool" verify --folder repo --name full --index-digest 1234 > /dev/null 2> bad8.err; then
+    fail "verify with a short digest succeeded"
+fi
+grep -q -- "--index-digest: '1234' is not the digest of an index" bad8.err || fail "digest message: $(cat bad8.err)"
+
+step "quick verify"
+# A folder keeps no checksum of a file, so only its size can be compared.
+"$tool" verify --json --quick --folder repo --name full --index-digest "$(digest full)" > quick.json \
+    || fail "quick verify: $(cat quick.json)"
+[ "$(json quick.json '(d["quick"], d["data_file"], d["index_matches"])')" = "(True, 'not_checked', True)" ] \
+    || fail "quick verify: $(cat quick.json)"
+"$tool" verify --quick --folder repo --name full | grep -q "Its data was not checked: the storage has no checksum" \
+    || fail "text of quick verify"
+rm -rf cut && mkdir -m 750 cut && cp repo/full.abri repo/full.abrd cut
+truncate -s -1 cut/full.abrd
+if "$tool" verify --json --quick --folder cut --name full > quick-cut.json 2> /dev/null; then
+    fail "quick verify passed a data file that lacks a byte"
+fi
+[ "$(json quick-cut.json '(d["status"], d["data_file"])')" = "('error', 'differs')" ] \
+    || fail "quick verify of a cut data file: $(cat quick-cut.json)"
 
 if [ "$failures" -ne 0 ]; then
     echo "$failures check(s) failed"

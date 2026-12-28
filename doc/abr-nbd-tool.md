@@ -189,6 +189,7 @@ abr-nbd-tool restore [options]
 | --- | --- | --- |
 | `-n`, `--name` | `NAME` | Backup name. **Required** unless `--source-names` is given. |
 | `--source-names` | `LIST` | Comma-separated chain to restore in one run: the backup to start from first, then the incrementals on top of it in the order they were taken. |
+| `--index-digest` | `LIST` | The digest of the index of each backup in `--name` or `--source-names`, comma-separated and in the same order; `-` stands for a backup whose digest is not known. A backup whose index has another digest is refused before the target is opened. See [the digest of the index](abr-vmdk-tool.md#the-digest-of-the-index). |
 | `-t`, `--target` | `PATH` | Target file or block device. **Required.** |
 | `-k`, `--key` | `KEY` | Decryption key, for a backup made with `--key`. |
 | `-f`, `--force` | — | Apply an incremental, or a chain that starts with one, onto a target that already holds its parent. |

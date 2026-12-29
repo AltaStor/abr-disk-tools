@@ -111,9 +111,10 @@ fetches overlap and Zstd and AES run on several cores:
 - **`read-mode=cache`**, for random access, as file-level restore reads a disk.
   Decoded blocks are kept by least recent use, up to `cache-size` or
   `cache-chunks`, whichever comes first, and blocks are fetched ahead only
-  while requests follow each other. Blocks a long sequential read goes through
-  are the first to be evicted, so that a large file read once keeps the blocks
-  random reads come back to.
+  while requests move on from one block to the next. Requests that stay in one
+  block, or go back and forth between a few, are taken for small files and fetch
+  nothing more ahead. Blocks a large file is read through are the first to be
+  evicted, so that a file read once keeps the blocks random reads come back to.
 
 On S3, blocks fetched ahead that lie next to each other in a data file are read
 with one request of up to 4 MiB. A backup is written in the order of the disk, so

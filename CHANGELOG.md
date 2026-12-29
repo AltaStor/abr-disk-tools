@@ -46,6 +46,13 @@ cherry-pick.
   more than 134,217,727 blocks fails with a message and leaves nothing behind.
   (abr-backup-lib)
 
+- `nbdkit-abr-plugin` with `read-mode=cache` read the same stored blocks again and
+  again when many small files were restored from S3. It took small files that lie
+  near each other for one large file, fetched blocks ahead that nobody read, and
+  evicted the blocks it had just read first. Ten downloads of 43 MiB in all
+  received 731 MiB in the lab, and now receive 36 MiB. Large files are fetched
+  ahead as before. (abr-backup-lib)
+
 ### Changed
 
 - An incremental with `--api soap` at a snapshot, or of a running VM, asks

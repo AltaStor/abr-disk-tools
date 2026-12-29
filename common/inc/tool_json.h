@@ -172,7 +172,7 @@ namespace Tool
     // In --json mode the result document is the only thing a caller parses, so
     // a command that fails still has to report through it.
     // Every diagnostic in the tool and in the disk layers under it goes to std::cerr
-    // behind an "Error: " prefix; this filter keeps the first such line while passing
+    // behind an "Error: " prefix; this filter keeps the first such line, with what S3 answered, while passing
     // everything -- warnings and the disk layers' notes included -- on to the real stderr.
     // Several threads may write at once: each one's lines are put together apart from the others',
     // so a thread can also ask for the last line it wrote.
@@ -238,18 +238,29 @@ namespace Tool
         struct Line {
             std::string current;
             std::string last;
+            std::string answer; // of S3 to a read that failed
         };
 
         void takeLine(Line& line)
         {
             static const std::string kPrefix = "Error: ";
+            static const std::string kAnswer = "Error Getting object: ";
+            static const std::string kWarning = "Warning: ";
             const bool error = line.current.compare(0, kPrefix.size(), kPrefix) == 0;
 
             if (!line.current.empty()) {
                 line.last = error ? line.current.substr(kPrefix.size()) : line.current;
             }
-            if (m_firstError.empty() && error) {
-                m_firstError = line.last;
+            // What S3 answered to a failed read has a line of its own, ahead of the errors that follow from it
+            if (line.current.compare(0, kAnswer.size(), kAnswer) == 0) {
+                line.answer = line.current.substr(kAnswer.size());
+            } else if (error) {
+                if (m_firstError.empty()) {
+                    m_firstError = line.answer.empty() ? line.last : line.last + ": " + line.answer;
+                }
+                line.answer.clear();
+            } else if (line.current.compare(0, kWarning.size(), kWarning) == 0) {
+                line.answer.clear();
             }
             line.current.clear();
         }

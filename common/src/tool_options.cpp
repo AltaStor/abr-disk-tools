@@ -5,6 +5,8 @@
 //
 #include "tool_options.h"
 
+#include "plat.h"
+
 #include <chrono>
 #include <cstdio>
 #include <iostream>
@@ -90,6 +92,9 @@ bool Tool::parseSharedOptions(int argc, char* argv[], const Cli::LongOption* lon
                               const StdinKeys& toolKeys)
 {
     Cli::OptionParser parser(argc, argv, kShortOptions, longOptions);
+
+    // A tool that is told to end does not go on waiting for a busy storage
+    options.storage.stopRequested = Plat::interruptRequested;
 
     int opt;
     while ((opt = parser.next()) != -1) {

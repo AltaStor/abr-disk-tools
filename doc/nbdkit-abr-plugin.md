@@ -122,6 +122,11 @@ this takes about ten times fewer requests for the full backup of a VM. When such
 a request fails, the log names the blocks it was for, and each is read again on
 its own when the disk is read there.
 
+A read the storage refuses because it is busy is tried again for up to 45 s, as
+[abr-vmdk-tool](abr-vmdk-tool.md#a-busy-s3-storage) describes, and the client waits
+for it. Then the client gets an I/O error, and for the next 5 minutes an error
+comes within seconds. The client must not give up on a request before that.
+
 Each S3 request waits for the endpoint's latency, so more of them in flight pay
 off there: in the lab, reading a chain from MinIO took about half as long with 8
 threads as with 4. From a local or SMB repository the reads are bound by

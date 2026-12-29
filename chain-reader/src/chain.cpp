@@ -29,6 +29,7 @@ std::shared_ptr<Abr::IBackupManager> Chain::openManager(const StorageOptions& st
         params.m_profile = storage.profile;
         params.m_pathStyle = storage.pathStyle;
         params.m_verifyTls = storage.verifyTls;
+        params.m_stopRequested = storage.stopRequested;
         pManager = Abr::createBackupManager(storage.mode, params);
     } else {
         Abr::BackupManagerParams params;

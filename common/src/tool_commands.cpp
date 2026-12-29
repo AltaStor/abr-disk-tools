@@ -688,6 +688,7 @@ int Tool::runVerify(const std::string& programName, int argc, char* argv[])
     // so a single run reports the full extent of the damage.
     ProgressPrinter progress(total, options.json);
     uint32_t corrupt = 0;
+    uint64_t checked = 0;
     const uint32_t threads = options.readThreads.value_or(Chain::defaultReadOptions(options.storage.mode).threads);
 
     const auto onRange = [&](uint32_t i, bool intact) {
@@ -697,16 +698,26 @@ int Tool::runVerify(const std::string& programName, int argc, char* argv[])
             corrupt++;
         }
 
+        checked += ranges[i].length;
         progress.advance(ranges[i].length);
     };
 
-    if (!Abr::checkDataRanges(*pRestore, threads, Plat::interruptRequested, onRange)) {
+    const bool complete = Abr::checkDataRanges(*pRestore, threads, Plat::interruptRequested, onRange);
+    if (!complete && Plat::interruptRequested()) {
         interrupted();
         pRestore->close();
         return 1;
     }
-
-    progress.finish();
+    // A storage that is down says nothing about the backup. What was found damaged before is still reported below.
+    if (!complete) {
+        std::cerr << "Error: the storage gives out no data any more, so the backup was not checked to its end\n";
+        if (!corrupt) {
+            pRestore->close();
+            return 1;
+        }
+    } else {
+        progress.finish();
+    }
     pRestore->close();
 
     // A corrupt backup is a result rather than a malfunction, so it is reported
@@ -719,7 +730,7 @@ int Tool::runVerify(const std::string& programName, int argc, char* argv[])
         json.addBool("intact", corrupt == 0);
         json.addNumber("data_ranges", ranges.size());
         json.addNumber("corrupt_ranges", corrupt);
-        json.addNumber("bytes_verified", total);
+        json.addNumber("bytes_verified", checked);
         json.addString("index_digest", pRestore->getInfo().indexDigest);
         if (digestGiven) {
             json.addBool("index_matches", true);

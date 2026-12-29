@@ -78,6 +78,19 @@ cherry-pick.
   before it is reported, so damage is named block by block as before.
 - An interrupted `restore`, `copy` or `verify` gives up the S3 requests under way
   in place of waiting for them.
+- Reads of a backup on S3 and the requests of its upload are tried for up to 45 s
+  and the time of the last attempt, with growing pauses, while the storage
+  refuses them for a temporary reason. The SDK alone gave up after three attempts
+  within a few seconds, so a rate limit or a restart of the storage ended a
+  backup, a restore or a copy of hours, and an I/O error came up in a file-level
+  restore. Listings, metadata and errors that are not temporary are reported as
+  fast as before. (abr-backup-lib)
+- `verify` ends with an error when an S3 storage goes away and stays away. It
+  called every block it could not read corrupt. (abr-backup-lib)
+- The `error` in the `--json` result of a failed `restore`, `copy` or `verify`
+  says what the storage answered. It was often that several blocks could not be
+  read at once, which is a warning now, since each is read again. The lines on
+  standard error are the same as before otherwise.
 
 ## [v26.12] - 2026-12-25
 

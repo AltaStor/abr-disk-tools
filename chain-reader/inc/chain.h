@@ -9,6 +9,7 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -40,6 +41,9 @@ namespace Chain
         bool createFolder = false;
         // A file storage folder may let its group write, as one an admin shares over SMB by hand.
         bool groupWrite = false;
+
+        // Asked while a request to a busy S3 storage waits to be tried again, from any thread. True ends the wait.
+        std::function<bool()> stopRequested;
     };
 
     std::shared_ptr<Abr::IBackupManager> openManager(const StorageOptions& storage);

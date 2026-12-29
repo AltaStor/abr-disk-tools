@@ -107,6 +107,28 @@ A backup's full location, as printed in reports and JSON, is
 `folder[/path]/name`, with a forward slash between the parts whatever the
 folder itself is spelled with.
 
+### A busy S3 storage
+
+Storage refuses requests in bursts: a rate limit, a restart, a node of a cluster
+that goes away. The AWS SDK sends a request that fails for such a temporary
+reason three times within a few seconds. The requests a backup, a restore, a
+copy or a verify cannot do without are tried for longer than that, with pauses
+that grow to 10 s: reads of a backup's index and data, the upload of its data and
+its index, and the end of an upload. The last attempt starts within 45 s of the
+first one. An error after that ends with `(tried for N s)`.
+
+- An object that does not exist, a refused key or a refused right is reported at
+  once.
+- Listings, `meta_save`, `meta_load`, `remove`, `retention`, opening the storage
+  and starting an upload keep to the three attempts, so a storage that is down
+  is reported by them as fast as ever.
+- When a request waited in vain, the ones after it get three attempts each for
+  the next 5 minutes, so a storage that is down for good ends a command about a
+  minute after it went away and not after a minute for every request.
+- An endpoint that takes connections and never answers is given 30 s in each
+  attempt, so there it takes longer.
+- SIGINT and SIGTERM end the pauses.
+
 ### Secrets on standard input
 
 Every process on the host can read another process's command line, and audit
@@ -664,6 +686,12 @@ On S3, stored blocks that lie next to each other are read with one request of up
 to 4 MiB, several requests at a time. A block that does not pass is read again on
 its own before it is reported, so damage to one block or a failed request does not
 count against the blocks next to it.
+
+When the S3 storage goes away and does not come back within
+[the time it is given](#a-busy-s3-storage), `verify` ends with an error in place
+of a verdict, and calls no block corrupt for that. Blocks found corrupt before
+are still reported, and `bytes_verified` says how far the check came. A block that
+cannot be read while the storage gives out others counts as corrupt.
 
 Every data range is checked — `verify` does not stop at the first corrupt
 one, so a single run reports the full extent of any damage:

@@ -134,11 +134,13 @@ abr-nbd-tool backup [options]
 
 Plus the [storage options](#storage-options) and the [NBD options](#nbd-options).
 
-Progress is printed as `NN%` lines, then a report:
+The amount of data to read is printed first, then progress as `NN%` lines, then
+a report:
 
 ```
 $ abr-nbd-tool backup --folder repo --path vm-101 --name vm-101-scsi0-full \
       --nbd /run/qemu-server/101-nbd.sock --export drive-scsi0
+Data to read: 73400320 bytes in 8 range(s)
 5%
 ...
 100%
@@ -217,8 +219,9 @@ tools: see [Commands](abr-vmdk-tool.md#copy) in the abr-vmdk-tool manual, and
 ## JSON output
 
 `--json` works as in the other tools ([JSON output](abr-vmdk-tool.md#json-output)):
-progress lines first, then one JSON document from the first `{` onward. A
-backup of an NBD export adds three fields to the result:
+the line with the amount of data to read and the progress lines first, then one
+JSON document from the first `{` onward.
+A backup of an NBD export adds three fields to the result:
 
 | Field | Meaning |
 | --- | --- |
@@ -230,6 +233,7 @@ backup of an NBD export adds three fields to the result:
 $ abr-nbd-tool backup --json --folder repo --path vm-101 --name vm-101-scsi0-inc1 \
       --nbd /run/qemu-server/101-nbd.sock --export drive-scsi0 \
       --type incremental --change-id snapshot-access:abr --discard
+Data to read: 3145728 bytes in 12 range(s)
 100%
 {
   "command": "backup",
@@ -239,6 +243,8 @@ $ abr-nbd-tool backup --json --folder repo --path vm-101 --name vm-101-scsi0-inc
   "name": "vm-101-scsi0-inc1",
   "kind": "incremental",
   "change_id": "snapshot-access:abr",
+  "bytes_read": 3145728,
+  "ranges_read": 12,
   "export": "drive-scsi0",
   "block_status": "qemu:dirty-bitmap:snapshot-access:abr",
   "discarded_bytes": 3145728,

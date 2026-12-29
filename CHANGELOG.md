@@ -24,6 +24,15 @@ cherry-pick.
   each part and of the whole object for that. Storage that does not support
   them works as before, and the check says that the data was not compared.
   (abr-backup-lib)
+- `backup` says how much it is going to read before it reads any of it, as
+  `Data to read: N bytes in M range(s)` ahead of the percentages, and repeats it
+  in its `--json` result as `bytes_read` and `ranges_read`. abr-core asked
+  vCenter for the changed areas of each disk itself to know that.
+- An incremental of a vSphere disk whose `--change-id` vCenter does not accept,
+  for example after the change tracking of the disk was reset, fails with
+  `"error_code": "change_id_refused"` in its `--json` result and with vCenter's
+  reason. Before, it was an error like any other, `Error caused by file` with
+  the path of the disk. (abr-disk-lib)
 
 ### Fixed
 
@@ -39,6 +48,14 @@ cherry-pick.
 
 ### Changed
 
+- An incremental with `--api soap` at a snapshot, or of a running VM, asks
+  vCenter only for the changed areas of the disk, and no longer for all of its
+  allocated ones as well. (abr-disk-lib)
+- vsphere-soap-lib is updated. It keeps the session of a long `--api soap`
+  transfer alive, logs in again when vCenter ended it, gives up on a server that
+  stops answering, and compresses the data of a restore faster. (abr-disk-lib)
+- `backup` asks what there is to read before it creates the backup, so one that
+  fails there leaves nothing in the repository, not even until it is removed.
 - Stored blocks of a backup on S3 that lie next to each other are read with one
   request of up to 4 MiB. Each was a request of its own before, often for 40 to
   60 KiB, so over a link with latency the requests decided the time. This holds

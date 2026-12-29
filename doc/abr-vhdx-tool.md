@@ -253,6 +253,8 @@ the backup. A disk that does not tell what it has allocated is read whole; the
 zeros are dropped rather than stored, so they cost reading time, not repository
 space. A fixed disk has all of its blocks allocated.
 
+Before it reads any data, `backup` says how much it is going to read, as
+`Data to read: N bytes in M range(s)`.
 Progress is reported as it copies: `NN%` lines, rewritten in place
 interactively or one per line under `--json` (see [JSON
 output](#json-output)). On success, a human-readable report follows (or a
@@ -834,6 +836,10 @@ So a caller reads stdout a line at a time: every line up to and including
 `100%` is progress, and the JSON document is everything from the first `{`
 onward. Lines end in a bare LF on every stream.
 
+The first line of a `backup` comes before any data is read:
+`Data to read: N bytes in M range(s)`. The result repeats the two numbers as
+`bytes_read` and `ranges_read`.
+
 Two things are kept off stdout so they never interleave with the JSON
 document:
 
@@ -879,6 +885,8 @@ disk's RCT id, as `rct_id` — the `--change-id` of the next incremental:
   "name": "disk0-inc1",
   "kind": "incremental",
   "change_id": "rctX:4ab2f3a0:6c1e:4b85:9e1b:25b4d8a1c3f7:00000001",
+  "bytes_read": 318767104,
+  "ranges_read": 37,
   "rct_id": "rctX:4ab2f3a0:6c1e:4b85:9e1b:25b4d8a1c3f7:00000002",
   "immutability": "none",
   "sectors": 83886080,

@@ -540,6 +540,9 @@ private:
 #else
         auto pReader = std::make_unique<Soap::DiskReader>();
         if (!pReader->open(soapParams(m_options), m_options.vmdk, m_options.changeId)) {
+            if (pReader->changeIdRefused()) {
+                Tool::setErrorCode(Tool::kChangeIdRefused);
+            }
             return nullptr;
         }
         auto pSource = std::make_unique<SoapSource>();

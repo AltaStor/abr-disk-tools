@@ -160,6 +160,7 @@ rather than rewritten in place with a carriage return:
 
 ```console
 $ abr-vmdk-tool.sh backup --json --folder /srv/backups --name web01-sda --source /dev/sda
+Data to read: 21474836480 bytes in 1 range(s)
 2%
 4%
 ...
@@ -172,7 +173,8 @@ $ abr-vmdk-tool.sh backup --json --folder /srv/backups --name web01-sda --source
 ```
 
 So a caller reads stdout a line at a time: every line up to and including `100%`
-is progress, and the JSON document is everything from the first `{` onward.
+is progress, and the JSON document is everything from the first `{` onward. A
+`backup` starts with a line that says how much it is going to read.
 
 Two other things stay off stdout so as not to interleave with that: `remove`
 asks for its confirmation on stderr, and `meta_load` hands the blob back as a

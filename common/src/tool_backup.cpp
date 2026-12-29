@@ -47,18 +47,21 @@ uint32_t Tool::alignBufferSize(uint32_t size, uint32_t sectorSize)
     return aligned ? aligned : sectorSize;
 }
 
-bool Tool::copyToBackup(IDiskReader& reader, Abr::IBackup& backup, uint32_t bufferSize,
-                  bool linePerUpdate)
+uint64_t Tool::totalLength(const std::vector<ByteRange>& ranges)
 {
-    std::vector<ByteRange> ranges;
-    if (!reader.dataRanges(ranges)) {
-        return false;
-    }
-
     uint64_t total = 0;
     for (const auto& range : ranges) {
         total += range.length;
     }
+    return total;
+}
+
+bool Tool::copyToBackup(IDiskReader& reader, const std::vector<ByteRange>& ranges, Abr::IBackup& backup,
+                        uint32_t bufferSize, bool linePerUpdate)
+{
+    // A caller that parses the output takes the totals from this line, so its wording is part of the interface.
+    const uint64_t total = totalLength(ranges);
+    std::cout << "Data to read: " << total << " bytes in " << ranges.size() << " range(s)\n" << std::flush;
 
     ProgressPrinter progress(total, linePerUpdate);
     std::vector<uint8_t> buf(bufferSize);

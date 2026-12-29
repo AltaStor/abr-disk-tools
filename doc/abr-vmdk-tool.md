@@ -264,6 +264,8 @@ Whether the storage can actually deliver the requested immutability mode and
 period is decided by the bucket, not by this tool — see `info` for what a
 folder currently supports and applies.
 
+Before it reads any data, `backup` says how much it is going to read:
+the allocated blocks of a full backup, or what changed for an incremental.
 Progress is reported as it copies: `NN%` lines, rewritten in place
 interactively or one per line under `--json` (see [JSON
 output](#json-output)). On success, a human-readable report follows (or a
@@ -271,6 +273,7 @@ JSON object, see below):
 
 ```
 $ abr-vmdk-tool.sh backup --folder /srv/backups --name web01-sda --source /dev/sda -c 3
+Data to read: 21474836480 bytes in 1 range(s)
 2%
 ...
 100%
@@ -294,6 +297,12 @@ $ printf 'password=%s\n' "$VC_PASSWORD" |
     --user backup --stdin-keys --vm moref=vm-1234 \
     --type incremental --change-id 52/1234
 ```
+
+vSphere refuses a change id when it cannot tell what changed since: the change
+tracking of the disk was reset, the id is newer than the snapshot, or it belongs
+to another disk. The incremental then fails before anything is created in
+the repository, with an [`error_code`](#json-output) under `--json`.
+A full backup starts a new chain.
 
 On failure, anything already written for the backup is discarded — a failed
 run leaves nothing behind at the target location. If that cleanup itself
@@ -964,6 +973,7 @@ than rewritten in place with a carriage return:
 
 ```
 $ abr-vmdk-tool.sh backup --json --folder /srv/backups --name web01-sda --source /dev/sda
+Data to read: 21474836480 bytes in 1 range(s)
 2%
 4%
 ...
@@ -978,6 +988,12 @@ $ abr-vmdk-tool.sh backup --json --folder /srv/backups --name web01-sda --source
 So a caller reads stdout a line at a time: every line up to and including
 `100%` is progress, and the JSON document is everything from the first `{`
 onward.
+
+The first line of a `backup`, `Data to read: N bytes in M range(s)`, comes
+before any data is read, so a caller can turn the percentages into bytes and
+set a time limit. The result repeats the two numbers as `bytes_read` and
+`ranges_read`. `raw_data_size` can be smaller, since blocks that hold only
+zeros are read and not stored.
 
 Two things are kept off stdout so they never interleave with the JSON
 document:
@@ -994,7 +1010,10 @@ by `--json`.
 
 - `ok` — the command succeeded.
 - `error` — the command failed; an `error` string field carries the message
-  (the same one that went to stderr).
+  (the same one that went to stderr). A failure that a caller has to answer in
+  its own way also has an `error_code`: `change_id_refused` for an incremental
+  whose `--change-id` vSphere does not accept, which only a full backup
+  resolves. Any other failure has none.
 - `aborted` — only from a `remove` the operator declined at the confirmation
   prompt.
 

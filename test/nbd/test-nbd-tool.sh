@@ -15,6 +15,7 @@
 # Also 'info --recursive' and 'meta_load --recursive', with a blob that cannot be read among the others.
 # Also the digest of the index: that every command reports it, and that verify, restore and copy refuse a backup whose
 # index was changed together with its checksums; and 'verify --quick'.
+# Also the line with the totals ahead of the progress of a backup.
 #
 set -euo pipefail
 
@@ -50,6 +51,12 @@ start_s3() {
 # A field of a --json result. Progress lines come first, so the document starts at the first "{".
 json() {
     python3 -c "import json, sys; t = open(sys.argv[1]).read(); d = json.loads(t[t.index('{'):]); print(eval(sys.argv[2]))" "$@"
+}
+
+# Whether a backup said first of all how much it reads, and reports the same in its result: FILE BYTES RANGES.
+totals() {
+    [ "$(head -n 1 "$1")" = "Data to read: $2 bytes in $3 range(s)" ] || fail "$1 starts with: $(head -n 1 "$1")"
+    [ "$(json "$1" 'd["bytes_read"], d["ranges_read"]')" = "($2, $3)" ] || fail "$1: wrong totals in the result"
 }
 
 # A value computed from the lines of a --recursive --target file, which e holds by name.
@@ -95,6 +102,7 @@ if backup --name full -c 3 > full.json; then
     [ "$(json full.json 'd["export"]')" = drive-scsi0 ] || fail "full export"
     [ "$(json full.json 'd["raw_data_size"]')" = $((6 * 1024 * 1024)) ] \
         || fail "full read $(json full.json 'd["raw_data_size"]') bytes, expected the 6 MiB written"
+    totals full.json $((6 * 1024 * 1024)) 3
 else
     fail "full backup: $(cat full.json)"
 fi
@@ -111,6 +119,7 @@ if backup --name inc1 --type incremental --change-id b0 > inc1.json; then
     [ "$(json inc1.json 'd["block_status"]')" = qemu:dirty-bitmap:b0 ] || fail "incremental block status"
     [ "$(json inc1.json 'd["raw_data_size"]')" = $((192 * 1024)) ] \
         || fail "incremental read $(json inc1.json 'd["raw_data_size"]') bytes, expected the 192 KiB changed"
+    totals inc1.json $((192 * 1024)) 2
 else
     fail "incremental backup: $(cat inc1.json)"
 fi
@@ -123,6 +132,7 @@ start
 step "incremental backup with no changes"
 if backup --name inc2 --type incremental --change-id b0 > inc2.json; then
     [ "$(json inc2.json 'd["raw_data_size"]')" = 0 ] || fail "empty incremental read data"
+    totals inc2.json 0 0
 else
     fail "empty incremental: $(cat inc2.json)"
 fi

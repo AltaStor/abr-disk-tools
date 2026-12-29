@@ -56,6 +56,16 @@ int Tool::runBackup(const std::string& programName, int argc, char* argv[])
         return 1;
     }
 
+    // Asked before the backup is created, so that a change id the hypervisor refuses
+    // leaves nothing in the repository, not even for a moment.
+    std::vector<ByteRange> ranges;
+    if (!pSource->reader->dataRanges(ranges)) {
+        if (pSource->reader->changeIdRefused()) {
+            setErrorCode(kChangeIdRefused);
+        }
+        return 1;
+    }
+
     const DiskGeometry& geometry = pSource->reader->geometry();
 
     Abr::BackupInfo info = {};
@@ -76,7 +86,7 @@ int Tool::runBackup(const std::string& programName, int argc, char* argv[])
         return 1;
     }
 
-    bool ok = copyToBackup(*pSource->reader, *pBackup,
+    bool ok = copyToBackup(*pSource->reader, ranges, *pBackup,
                            alignBufferSize(kDefaultChunkSize, geometry.sectorSize), options.json);
 
     // On failure this discards everything already written, so a failed run leaves
@@ -109,6 +119,8 @@ int Tool::runBackup(const std::string& programName, int argc, char* argv[])
         if (options.incremental()) {
             json.addString("change_id", options.changeId);
         }
+        json.addNumber("bytes_read", totalLength(ranges));
+        json.addNumber("ranges_read", ranges.size());
         pSource->addDetails(json);
         addRequestedImmutability(json, options);
         addBackupInfo(json, info);

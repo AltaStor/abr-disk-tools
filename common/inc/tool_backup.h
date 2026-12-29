@@ -73,8 +73,11 @@ namespace Tool
 
     uint32_t alignBufferSize(uint32_t size, uint32_t sectorSize);
 
-    bool copyToBackup(IDiskReader& reader, Abr::IBackup& backup, uint32_t bufferSize,
-                      bool linePerUpdate);
+    uint64_t totalLength(const std::vector<ByteRange>& ranges);
+
+    // Copies ranges, which the reader reported, and says how much that is before it reads any of it.
+    bool copyToBackup(IDiskReader& reader, const std::vector<ByteRange>& ranges, Abr::IBackup& backup,
+                      uint32_t bufferSize, bool linePerUpdate);
 
     // How the chain of 'restore' and 'copy' is read: ahead of the copy, with --read-threads and --read-ahead when
     // they were given, and otherwise as suits the storage mode the chain is read from.

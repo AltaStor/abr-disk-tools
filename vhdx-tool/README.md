@@ -83,6 +83,7 @@ first, as plain `NN%` lines, one per line under `--json`:
 
 ```console
 > abr-vhdx-tool.exe backup --json --folder D:\Backups --name web01-disk0 --vhdx C:\Hyper-V\web01\disk0.vhdx
+Data to read: 1073741824 bytes in 12 range(s)
 2%
 4%
 ...
@@ -96,7 +97,8 @@ first, as plain `NN%` lines, one per line under `--json`:
 
 So a caller reads stdout a line at a time: every line up to and including
 `100%` is progress, and the JSON document is everything from the first `{`
-onward. Every stream ends its lines with a bare LF, as on Linux, and stdin and
+onward. A `backup` starts with a line that says how much it is going to read.
+Every stream ends its lines with a bare LF, as on Linux, and stdin and
 stdout are binary, so `meta_save` and `meta_load` carry a blob byte for byte.
 
 A failure still produces one document, carrying the same message that went to

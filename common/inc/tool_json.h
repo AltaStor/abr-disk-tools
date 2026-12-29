@@ -34,6 +34,15 @@ namespace Tool
     bool jsonEmitted();
     void setJsonEmitted();
 
+    // What kind of failure this run ends with, for the "error_code" of its failure
+    // document. Set only for a failure that a caller answers in a way of its own;
+    // it is empty for every other one.
+    const std::string& errorCode();
+    void setErrorCode(const std::string& code);
+
+    // The hypervisor cannot tell what changed since --change-id: take a full backup.
+    inline constexpr const char* kChangeIdRefused = "change_id_refused";
+
     std::string jsonEscape(const std::string& value);
 
     // The fields of one flat JSON object, which each kind of document writes out its own way

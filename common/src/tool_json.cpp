@@ -18,6 +18,7 @@
 
 namespace {
     bool g_jsonEmitted = false;
+    std::string g_errorCode;
 }
 
 bool Tool::jsonEmitted()
@@ -28,6 +29,16 @@ bool Tool::jsonEmitted()
 void Tool::setJsonEmitted()
 {
     g_jsonEmitted = true;
+}
+
+const std::string& Tool::errorCode()
+{
+    return g_errorCode;
+}
+
+void Tool::setErrorCode(const std::string& code)
+{
+    g_errorCode = code;
 }
 
 std::string Tool::jsonEscape(const std::string& value)

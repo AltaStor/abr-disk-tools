@@ -1110,6 +1110,9 @@ int Tool::run(int argc, char* argv[], const Context& context, const Dispatch& di
 
         JsonObject failure(command, "error");
         failure.addString("error", message.empty() ? "command failed" : message);
+        if (!errorCode().empty()) {
+            failure.addString("error_code", errorCode());
+        }
     }
 
     g_pContext = nullptr;

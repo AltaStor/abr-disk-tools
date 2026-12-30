@@ -784,8 +784,11 @@ Under `--json` the result has `"quick": true` and `data_file`:
 | `data_file` | Meaning |
 | --- | --- |
 | `matches` | The storage was given the data the index describes. |
-| `differs` | The data file is another one. The status is `error` and the exit status is not zero. |
-| `not_checked` | The size is right, and the storage has no checksum to compare; `reason` says why. This is not an error. |
+| `differs` | The data file is missing, cut short, or another one; `error` says which. The status is `error` and the exit status is not zero. |
+| `not_checked` | The size is right, and the storage has no checksum to compare, or the file is missing and the backup stored no data; `reason` says which. This is not an error. |
+
+A check that could not be made, for example because the storage does not answer,
+is an error without `data_file`: it says nothing about the backup.
 
 S3 storage has the checksum when it supports `CRC32C` checksums of whole objects,
 as AWS S3, MinIO, RustFS and Garage 2 do, and when the backup was uploaded by this

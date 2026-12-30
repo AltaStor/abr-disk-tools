@@ -581,7 +581,14 @@ static int runQuickVerify(const Tool::CommonOptions& options, Abr::IRestore& res
         return 1;
     }
 
+    // The key comes second: some backups have it tried on their data, where data that is missing or another one would
+    // pass for a wrong key.
     const bool differs = check == Abr::DataFileCheck::DIFFERS;
+    if (!differs && !options.storage.key.empty()
+        && !Tool::checkKey(restore, options.storage.name, options.storage.key)) {
+        return 1;
+    }
+
     const std::string error = "the data of backup '" + options.storage.name + "' is not the data it was made with: "
         + reason;
 
@@ -658,18 +665,18 @@ int Tool::runVerify(const std::string& programName, int argc, char* argv[])
         return reportForeignIndex(options, pRestore->getInfo());
     }
 
+    if (options.quick) {
+        const int status = runQuickVerify(options, *pRestore);
+        pRestore->close();
+        return status;
+    }
+
     // The checksums below are verified without decrypting, so a key given
     // here is only worth anything if it is tried.
     if (!options.storage.key.empty()
         && !checkKey(*pRestore, options.storage.name, options.storage.key)) {
         pRestore->close();
         return 1;
-    }
-
-    if (options.quick) {
-        const int status = runQuickVerify(options, *pRestore);
-        pRestore->close();
-        return status;
     }
 
     std::vector<Abr::Range> ranges;

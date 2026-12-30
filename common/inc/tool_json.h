@@ -43,6 +43,11 @@ namespace Tool
     // The hypervisor cannot tell what changed since --change-id: take a full backup.
     inline constexpr const char* kChangeIdRefused = "change_id_refused";
 
+    // The digest of an index that no backup could be opened from, for the "index_digest" of the failure document.
+    // It tells a caller that recorded the digest of the backup whether this is still its index.
+    const std::string& refusedIndexDigest();
+    void setRefusedIndexDigest(const std::string& digest);
+
     std::string jsonEscape(const std::string& value);
 
     // The fields of one flat JSON object, which each kind of document writes out its own way

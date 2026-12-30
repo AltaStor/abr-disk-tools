@@ -344,6 +344,15 @@ for change in drop swap no-length; do
     [ -e forged/copied.abri ] && fail "copy wrote a backup from the changed index"
 done
 
+step "digest of an index that is refused"
+"$tool" info --json --folder forged --name full > info-refused.json 2> /dev/null \
+    && fail "info opened a backup with a record that has no length"
+[ "$(json info-refused.json 'd["index_digest"]')" = "$(sha256sum forged/full.abri | cut -d ' ' -f 1)" ] \
+    || fail "digest of a refused index: $(cat info-refused.json)"
+json info-refused.json 'd["error"]' | grep -q "has no length" || fail "message of info: $(cat info-refused.json)"
+"$tool" info --json --folder forged --name none > info-none.json 2> /dev/null && fail "info of no backup succeeded"
+[ "$(json info-none.json '"index_digest" in d')" = "False" ] || fail "a digest of no index: $(cat info-none.json)"
+
 step "digests that cannot be used"
 if restore --source-names full,inc1 --index-digest "$(digest full)" --target bad7.raw > /dev/null 2> bad7.err; then
     fail "a restore with one digest for two backups succeeded"

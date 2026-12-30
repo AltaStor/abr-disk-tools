@@ -488,6 +488,10 @@ int Tool::runInfo(const std::string& programName, int argc, char* argv[])
     std::shared_ptr<Abr::IRestore> pRestore;
     if (!pManager->openBackup(options.storage.path, options.storage.name, pRestore, options.storage.key)) {
         std::cerr << "Error: failed to open backup '" << options.storage.name << "'\n";
+        std::string digest;
+        if (options.json && pManager->readIndexDigest(options.storage.path, options.storage.name, digest)) {
+            setRefusedIndexDigest(digest);
+        }
         return 1;
     }
 
@@ -1130,6 +1134,9 @@ int Tool::run(int argc, char* argv[], const Context& context, const Dispatch& di
         failure.addString("error", message.empty() ? "command failed" : message);
         if (!errorCode().empty()) {
             failure.addString("error_code", errorCode());
+        }
+        if (!refusedIndexDigest().empty()) {
+            failure.addString("index_digest", refusedIndexDigest());
         }
     }
 

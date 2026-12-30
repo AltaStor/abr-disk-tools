@@ -758,6 +758,12 @@ $ abr-vmdk-tool.sh restore --folder /srv/backups --source-names web01-sda,web01-
 Error: backup 'web01-sda' is not the one that was recorded: its index was changed or replaced (its digest is 0f63…91cc in place of 9f1c…e07a)
 ```
 
+An index that was damaged or changed so that no backup can be opened from it has
+a digest too. `info --json` fails for it, and its error document has the
+`index_digest` of the file as it is stored. One that is not the recorded digest
+proves that the index is not the one of the backup. When the storage does not
+give out the index, the document has none.
+
 A digest recorded from `info` later on only tells changes made after that.
 The digest does not cover data that was made to fit the checksums it had. In an
 encrypted backup that cannot be done without the key.

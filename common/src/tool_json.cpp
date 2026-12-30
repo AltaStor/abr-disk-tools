@@ -19,6 +19,7 @@
 namespace {
     bool g_jsonEmitted = false;
     std::string g_errorCode;
+    std::string g_refusedIndexDigest;
 }
 
 bool Tool::jsonEmitted()
@@ -39,6 +40,16 @@ const std::string& Tool::errorCode()
 void Tool::setErrorCode(const std::string& code)
 {
     g_errorCode = code;
+}
+
+const std::string& Tool::refusedIndexDigest()
+{
+    return g_refusedIndexDigest;
+}
+
+void Tool::setRefusedIndexDigest(const std::string& digest)
+{
+    g_refusedIndexDigest = digest;
 }
 
 std::string Tool::jsonEscape(const std::string& value)

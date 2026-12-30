@@ -36,6 +36,11 @@ cherry-pick.
 
 ### Fixed
 
+- A backup or a copy is sent to a file repository while it is written, and at
+  most 64 MiB of it are left for the end. Linux kept up to gigabytes in memory
+  until the file was closed. On a slow NAS that took minutes in which the tool
+  showed no sign of life, and the backup server gave up on it.
+  (abr-backup-lib)
 - A backup is refused when the records of its index have no length, lie outside
   of the disk, overlap, leave gaps in the data file, or do not add up to the
   sizes in the header. Its checksums alone said that it was good, and a restore

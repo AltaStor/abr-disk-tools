@@ -9,7 +9,7 @@
 #   forge-index.py swap FILE.abri           The first two blocks change places. The header, and so its digest, stays as
 #                                           it was: the reserved bytes of the records make up for the change.
 #   forge-index.py no-length FILE.abri      The first block has no length, again with the header as it was.
-#   forge-index.py claim FILE.abri          The header claims the most records it can, which take 128 GiB.
+#   forge-index.py claim FILE.abri          The header claims the most records a backup can have, which take 4 GiB.
 #
 import struct
 import sys
@@ -88,7 +88,7 @@ def main():
         struct.pack_into("<I", header, INDEX_CRC, crc32c(records))
         seal(header)
     elif how == "claim":
-        struct.pack_into("<I", header, INDEX_COUNT, 0xFFFFFFFF)
+        struct.pack_into("<I", header, INDEX_COUNT, 0x7FFFFFF)
         seal(header)
     elif how == "swap":
         first, second = ORIG_OFFSET, RECORD_SIZE + ORIG_OFFSET

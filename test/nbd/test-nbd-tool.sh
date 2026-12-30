@@ -15,7 +15,7 @@
 # Also 'info --recursive' and 'meta_load --recursive', with a blob that cannot be read among the others.
 # Also the digest of the index: that every command reports it, and that verify, restore and copy refuse a backup whose
 # index was changed together with its checksums; and 'verify --quick'.
-# Also an index that claims more records than it holds.
+# Also an index that claims more records than it holds, with the memory the tool takes for it.
 # Also the line with the totals ahead of the progress of a backup.
 #
 set -euo pipefail
@@ -357,16 +357,29 @@ json info-refused.json 'd["error"]' | grep -q "has no length" || fail "message o
 step "an index that claims more records than it holds"
 cp repo/full.abri forged/full.abri
 python3 "$forge" claim forged/full.abri
-# The records it claims take 128 GiB, and the limit keeps a tool that wants them from taking the memory of the machine
-limited() { (ulimit -v 4194304; "$tool" "$@"); }
-claimed="the last of 4294967295 index records in file full.abri cannot be read"
-limited verify --json --folder forged --name full > claim-verify.json 2> claim-verify.err \
-    && fail "verify passed the index"
-grep -q "$claimed" claim-verify.err || fail "message of verify: $(cat claim-verify.err)"
-limited restore --json --folder forged --source-names full,inc1 --target claim.raw > claim-restore.json \
-    2> claim-restore.err && fail "restore took the index"
-grep -q "$claimed" claim-restore.err || fail "message of restore: $(cat claim-restore.err)"
-[ -e claim.raw ] && fail "restore opened its target before it refused the index"
+# Runs the tool and writes the most memory it took, in MiB, to claim.peak
+measured() {
+    python3 -c "import resource, subprocess, sys
+code = subprocess.run(sys.argv[1:]).returncode
+print(resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss // 1024, file=open('claim.peak', 'w'))
+sys.exit(code)" "$tool" "$@"
+}
+refuses_claim() { # MESSAGE
+    measured verify --json --folder forged --name full > claim.json 2> claim.err && fail "verify passed the index"
+    grep -q "$1" claim.err || fail "message of verify: $(cat claim.err)"
+    [ "$(cat claim.peak)" -lt 256 ] || fail "verify took $(cat claim.peak) MiB"
+    measured restore --json --folder forged --source-names full,inc1 --target claim.raw > claim.json 2> claim.err \
+        && fail "restore took the index"
+    grep -q "$1" claim.err || fail "message of restore: $(cat claim.err)"
+    [ "$(cat claim.peak)" -lt 256 ] || fail "restore took $(cat claim.peak) MiB"
+    [ -e claim.raw ] && fail "restore opened its target before it refused the index"
+    return 0
+}
+refuses_claim "the last of 134217727 index records in file full.abri cannot be read"
+# The same as a sparse file, which has the length of 4 GiB and holds no more records than before
+stored=$((($(stat -c %s repo/full.abri) - 4096) / 32))
+truncate -s $((4096 + 134217727 * 32)) forged/full.abri
+refuses_claim "index record $stored in file full.abri has no length"
 
 step "digests that cannot be used"
 if restore --source-names full,inc1 --index-digest "$(digest full)" --target bad7.raw > /dev/null 2> bad7.err; then

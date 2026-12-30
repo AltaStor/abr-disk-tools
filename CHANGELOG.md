@@ -47,7 +47,9 @@ cherry-pick.
   left such blocks out. (abr-backup-lib)
 - A backup whose index claims more records than its file holds is refused before
   memory is taken for them. A changed header with a matching checksum made the
-  tools ask for up to 128 GiB. (abr-backup-lib)
+  tools ask for up to 128 GiB. The same goes for an index that was only made
+  longer, as a sparse file, and for one that claims more than the 134,217,727
+  records a backup can have. (abr-backup-lib)
 - The size of an index was computed in 32 bits, so a backup of 134,217,728
   stored blocks or more would have been written as one without most of its data.
   Sizes take 64 bits now, an index is read in pieces, and a backup that needs

@@ -45,6 +45,9 @@ cherry-pick.
   of the disk, overlap, leave gaps in the data file, or do not add up to the
   sizes in the header. Its checksums alone said that it was good, and a restore
   left such blocks out. (abr-backup-lib)
+- A backup whose index claims more records than its file holds is refused before
+  memory is taken for them. A changed header with a matching checksum made the
+  tools ask for up to 128 GiB. (abr-backup-lib)
 - The size of an index was computed in 32 bits, so a backup of 134,217,728
   stored blocks or more would have been written as one without most of its data.
   Sizes take 64 bits now, an index is read in pieces, and a backup that needs

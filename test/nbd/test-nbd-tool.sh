@@ -15,6 +15,7 @@
 # Also 'info --recursive' and 'meta_load --recursive', with a blob that cannot be read among the others.
 # Also the digest of the index: that every command reports it, and that verify, restore and copy refuse a backup whose
 # index was changed together with its checksums; and 'verify --quick'.
+# Also an index that claims more records than it holds.
 # Also the line with the totals ahead of the progress of a backup.
 #
 set -euo pipefail
@@ -352,6 +353,20 @@ step "digest of an index that is refused"
 json info-refused.json 'd["error"]' | grep -q "has no length" || fail "message of info: $(cat info-refused.json)"
 "$tool" info --json --folder forged --name none > info-none.json 2> /dev/null && fail "info of no backup succeeded"
 [ "$(json info-none.json '"index_digest" in d')" = "False" ] || fail "a digest of no index: $(cat info-none.json)"
+
+step "an index that claims more records than it holds"
+cp repo/full.abri forged/full.abri
+python3 "$forge" claim forged/full.abri
+# The records it claims take 128 GiB, and the limit keeps a tool that wants them from taking the memory of the machine
+limited() { (ulimit -v 4194304; "$tool" "$@"); }
+claimed="the last of 4294967295 index records in file full.abri cannot be read"
+limited verify --json --folder forged --name full > claim-verify.json 2> claim-verify.err \
+    && fail "verify passed the index"
+grep -q "$claimed" claim-verify.err || fail "message of verify: $(cat claim-verify.err)"
+limited restore --json --folder forged --source-names full,inc1 --target claim.raw > claim-restore.json \
+    2> claim-restore.err && fail "restore took the index"
+grep -q "$claimed" claim-restore.err || fail "message of restore: $(cat claim-restore.err)"
+[ -e claim.raw ] && fail "restore opened its target before it refused the index"
 
 step "digests that cannot be used"
 if restore --source-names full,inc1 --index-digest "$(digest full)" --target bad7.raw > /dev/null 2> bad7.err; then

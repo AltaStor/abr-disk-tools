@@ -112,6 +112,31 @@ try {
     Assert-Refused 'a block size for a backup' (Invoke-Tool backup @store --name nope --vhdx $blocks --block-size 1048576) "need 'restore'"
     Remove-Item -LiteralPath $blocks, $fixed
 
+    # --- a restore onto a disk that holds a file system ------------------------
+    # An incremental without changes has to leave the disk as it is. When the host mounts
+    # the NTFS volume before the restore has the disk to itself, the mount writes to it.
+    # That is a race, so each disk gets several runs.
+    $ntfs = Join-Path $out 'ntfs.vhdx'
+    New-VHD -Path $ntfs -Dynamic -SizeBytes 200MB | Out-Null
+    Mount-VHD -Path $ntfs -NoDriveLetter -Passthru | Get-Disk | Initialize-Disk -PartitionStyle GPT -PassThru |
+        New-Partition -UseMaximumSize | Format-Volume -FileSystem NTFS -Confirm:$false | Out-Null
+    Dismount-VHD -Path $ntfs
+    Assert-Ok 'full backup of a disk with NTFS' (Invoke-Tool backup @store --name ntfs --vhdx $ntfs)
+    Assert-Ok 'an incremental without changes' (Invoke-Tool empty @store --name unchanged --parent ntfs)
+    $hashNtfs = Get-VhdContentHash $ntfs
+    $base = Join-Path $out 'ntfs-base.vhdx'
+    Assert-Ok 'restore the full backup' (Invoke-Tool restore @store --name ntfs --vhdx $base)
+    $over = Join-Path $out 'ntfs-over.vhdx'
+    New-VHD -Path $over -Differencing -ParentPath $base | Out-Null
+    foreach ($target in $over, $base) {
+        $kind = if ($target -eq $over) { 'a differencing disk' } else { 'a plain disk' }
+        $runs = @(1..5 | % { Invoke-Tool restore @store --name unchanged --vhdx $target --force })
+        Assert-That "restore the incremental onto $kind, 5 times" (-not ($runs | ? { $_.Exit -ne 0 })) ($runs.Text -join "`n")
+        Assert-Equal "and $kind is unchanged" (Get-VhdContentHash $target) $hashNtfs
+        if ($target -eq $over) { Remove-Item -LiteralPath $over }
+    }
+    Remove-Item -LiteralPath $ntfs, $base
+
     # --- a full backup reads only what is allocated, in a disk or its parents ---
     $child = Join-Path $out 'child.vhdx'
     New-VHD -Path $child -Differencing -ParentPath $merged | Out-Null

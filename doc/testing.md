@@ -237,19 +237,22 @@ server by another name or address.
    VHDX must hash the same as the checkpoint's disk at each step.
 4. **Copy** of the chain into one backup, verified and restored.
 5. Restore to a **VHD** and to a **raw file**.
-6. An **encrypted, uncompressed** backup, its key on standard input
+6. An incremental without changes restored several times **onto a disk with an
+   NTFS volume**, a differencing and a plain one, must leave it unchanged: the
+   host must not mount the volume meanwhile, since that writes to it.
+7. An **encrypted, uncompressed** backup, its key on standard input
    (`--stdin-keys`) like every key in the test; restore of it to a path
    with non-ASCII characters. The key ends in a non-ASCII character, and a
    `verify` given the same key with `-k` on the command line must accept it.
    Both ways must deliver the same bytes. A wrong or missing key is refused by
    `verify`, `restore` and `copy` before any target is created. So are a key
    given both ways at once and an unknown name on standard input.
-7. **Refusals**: the running VM's current disk as a backup source and as a
+8. **Refusals**: the running VM's current disk as a backup source and as a
    restore target (skipped when the VM is off), an incremental of a disk
    without change tracking, an existing target of another size, `--vhdx` with
    a name that is no virtual disk, a missing source. Each must exit 1 with a
    message behind `Error: `.
-8. **No disk left attached** to the host afterwards.
+9. **No disk left attached** to the host afterwards.
 
 Not covered: S3 storage, disk and volume devices as source or target,
 `remove`, `retention` and the `meta_*` commands. None of these depends on

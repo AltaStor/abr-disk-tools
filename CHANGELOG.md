@@ -36,6 +36,13 @@ cherry-pick.
 
 ### Fixed
 
+- `restore --force` of an incremental onto a VHD or VHDX with an NTFS volume
+  could change blocks on it that the incremental does not hold, and still end
+  with exit code 0. Windows mounted the volume before the tool had taken the
+  disk offline, and a mount writes to it. The update of a Hyper-V replica does
+  just that, so the replica of a Windows VM could differ from its restore point.
+  A disk is hidden from Plug and Play now while it is restored to, and nothing on
+  it is mounted. A restore to a new disk was not affected. (abr-disk-lib)
 - A backup or a copy is sent to a file repository while it is written, and at
   most 64 MiB of it are left for the end. Linux kept up to gigabytes in memory
   until the file was closed. On a slow NAS that took minutes in which the tool

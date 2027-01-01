@@ -198,6 +198,11 @@ sectors the guest sees. It also means:
   closed to everyone but SYSTEM and the Administrators group, and lasts only
   as long as the tool's handle to it. A run that is killed outright still
   leaves no disk attached behind it.
+- For a **restore** the disk is also hidden from Plug and Play, so that Windows
+  does not mount the file systems on it: mounting one, an NTFS volume above
+  all, writes to it. The disk does not show up in Disk Management meanwhile.
+  A Windows too old for that can restore to a new disk, but refuses one that
+  exists.
 - **A disk a running VM is writing to cannot be opened.** Back up a
   [checkpoint](#the-hyper-v-backup-workflow) instead.
 
@@ -417,14 +422,14 @@ file target has its size set to match the backup.
 > abr-vhdx-tool.exe restore --folder D:\Backups --path web01 --name disk0-full ^
     --vhdx "C:\Hyper-V\web01-restored\disk0.vhdx"
 Created dynamic VHDX 'C:\Hyper-V\web01-restored\disk0.vhdx' of 42949672960 bytes
-Virtual disk 'C:\Hyper-V\web01-restored\disk0.vhdx' attached as \\.\PhysicalDrive4
+Virtual disk 'C:\Hyper-V\web01-restored\disk0.vhdx' attached as \\.\VhdHardDisk{3f0c9a52-7d1e-4b86-9c35-e2a4176bd80f}
 100%
 Restored 'D:\Backups/web01/disk0-full' to new virtual disk 'C:\Hyper-V\web01-restored\disk0.vhdx'
 ```
 
-The disk a restore writes to is taken offline while it is written, so that
-Windows neither mounts nor writes to the file systems appearing on it, and is
-detached still offline.
+The disk a restore writes to is hidden from Plug and Play while it is written,
+so that Windows neither mounts nor writes to the file systems on it, whether
+they were there before or appear with the restore.
 
 ### copy
 

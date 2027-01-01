@@ -124,6 +124,8 @@ would see and never parses an image itself.
 The attach is read-only for a backup, gets no drive letters, is closed to everyone
 but SYSTEM and the Administrators group, and lives only as long as the tool's
 handle to it, so a run that is killed outright does not leave a disk attached.
+For a restore the disk is also kept from Plug and Play, so that Windows does not
+mount the file systems on it, which would change them.
 
 Incremental backups use **resilient change tracking** (RCT), Hyper-V's changed
 block tracking: `QueryChangesVirtualDisk` lists what changed since the RCT id

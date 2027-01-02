@@ -388,8 +388,11 @@ namespace
             read.threads = config.threads.value_or(defaults.threads);
             read.readAhead = config.readAhead.value_or(defaults.readAhead);
 
-            if (!pServer->reader.open(std::move(pChain), read) ||
-                !pServer->reader.dataRanges(pServer->dataRanges)) {
+            if (!pServer->reader.open(std::move(pChain), read)) {
+                return -1;
+            }
+            if (const Disk::Error error = pServer->reader.dataRanges(pServer->dataRanges); !error.ok()) {
+                nbdkit_error("%s", error.message().c_str());
                 return -1;
             }
 
@@ -464,8 +467,8 @@ namespace
         (void)flags;
         return guarded("pread", -1, [&] {
             Server& server = *static_cast<Server*>(handle);
-            if (!server.reader.read(offset, count, pBuf)) {
-                nbdkit_error("failed to read %" PRIu32 " bytes at offset %" PRIu64, count, offset);
+            if (const Disk::Error error = server.reader.read(offset, count, pBuf); !error.ok()) {
+                nbdkit_error("%s", error.message().c_str());
                 nbdkit_set_error(EIO);
                 return -1;
             }

@@ -116,7 +116,7 @@ protected:
     {
         std::vector<uint8_t> buffer(pieceSize);
         for (uint64_t offset = 0; offset < kImageSize; offset += pieceSize) {
-            ASSERT_TRUE(reader.read(offset, pieceSize, buffer.data()));
+            ASSERT_TRUE(reader.read(offset, pieceSize, buffer.data()).ok());
             ASSERT_EQ(0, std::memcmp(buffer.data(), m_image.data() + offset, pieceSize)) << "at offset " << offset;
         }
     }
@@ -149,7 +149,7 @@ TEST_F(ChainReaderTest, UnalignedReadsAcrossPiecesAndGaps)
     };
     for (const auto& [offset, length] : reads) {
         std::vector<uint8_t> buffer(length, 0xee);
-        ASSERT_TRUE(reader.read(offset, length, buffer.data()));
+        ASSERT_TRUE(reader.read(offset, length, buffer.data()).ok());
         EXPECT_EQ(0, std::memcmp(buffer.data(), m_image.data() + offset, length))
             << "read of " << length << " bytes at " << offset;
     }
@@ -162,7 +162,7 @@ TEST_F(ChainReaderTest, DataRangesAreWhatTheChainCovers)
     ASSERT_TRUE(openReader(reader, {"full", "inc1", "inc2"}));
 
     std::vector<ByteRange> ranges;
-    ASSERT_TRUE(reader.dataRanges(ranges));
+    ASSERT_TRUE(reader.dataRanges(ranges).ok());
     ASSERT_EQ(3u, ranges.size());
     EXPECT_EQ(0u, ranges[0].offset);
     EXPECT_EQ(1 * kMiB, ranges[0].length);
@@ -184,7 +184,7 @@ TEST_F(ChainReaderTest, SmallReadsDecodeEachChunkOnce)
     // again after inc1's, and the reader still holds it. Without threads nothing is fetched ahead.
     std::vector<uint8_t> buffer(4 * kKiB);
     for (uint64_t offset = 0; offset < 1 * kMiB; offset += buffer.size()) {
-        ASSERT_TRUE(reader.read(offset, static_cast<uint32_t>(buffer.size()), buffer.data()));
+        ASSERT_TRUE(reader.read(offset, static_cast<uint32_t>(buffer.size()), buffer.data()).ok());
     }
     EXPECT_EQ(3u, reader.chunkLoads());
 }
@@ -218,7 +218,7 @@ TEST_F(ChainReaderTest, BlockCacheServesRandomReads)
     for (int pass = 0; pass < 2; ++pass) {
         for (const auto& [offset, length] : reads) {
             std::vector<uint8_t> buffer(length, 0xee);
-            ASSERT_TRUE(reader.read(offset, length, buffer.data()));
+            ASSERT_TRUE(reader.read(offset, length, buffer.data()).ok());
             EXPECT_EQ(0, std::memcmp(buffer.data(), m_image.data() + offset, length))
                 << "read of " << length << " bytes at " << offset;
         }
@@ -248,7 +248,7 @@ TEST_F(ChainReaderTest, EmptyIncrementalChangesNothing)
     ASSERT_TRUE(openReader(reader, {"full", "inc1", "inc2", "inc3"}));
 
     std::vector<ByteRange> ranges;
-    ASSERT_TRUE(reader.dataRanges(ranges));
+    ASSERT_TRUE(reader.dataRanges(ranges).ok());
     EXPECT_EQ(3u, ranges.size());
     expectImage(reader, 1 * kMiB);
 }
@@ -347,15 +347,35 @@ TEST_F(ChainReaderTest, RefusesReadsPastTheEndAndWhenNotOpen)
     std::vector<ByteRange> ranges;
     uint8_t byte = 0;
     EXPECT_EQ(0u, unopened.geometry().sectors);
-    EXPECT_FALSE(unopened.dataRanges(ranges));
-    EXPECT_FALSE(unopened.read(0, 1, &byte));
+    EXPECT_EQ(Disk::ErrorCode::InvalidArgument, unopened.dataRanges(ranges).code());
+    EXPECT_EQ(Disk::ErrorCode::InvalidArgument, unopened.read(0, 1, &byte).code());
     EXPECT_FALSE(unopened.open(nullptr));
 
     writeChain();
     Chain::ChainReader reader;
     ASSERT_TRUE(openReader(reader, {"full"}));
-    EXPECT_FALSE(reader.read(kImageSize, 1, &byte));
-    EXPECT_FALSE(reader.read(kImageSize - 1, 2, &byte));
+    EXPECT_FALSE(reader.read(kImageSize, 1, &byte).ok());
+    EXPECT_FALSE(reader.read(kImageSize - 1, 2, &byte).ok());
+}
+
+TEST_F(ChainReaderTest, StopsWhenAsked)
+{
+    writeChain();
+    for (const auto mode : {Abr::ChainReadMode::ReadAhead, Abr::ChainReadMode::BlockCache}) {
+        std::stop_source stop;
+        Abr::ChainReadOptions options;
+        options.mode = mode;
+
+        Chain::ChainReader reader;
+        reader.setStopToken(stop.get_token());
+        ASSERT_TRUE(openReader(reader, {"full", "inc1"}, {}, options));
+
+        uint8_t byte = 0;
+        EXPECT_TRUE(reader.read(0, 1, &byte).ok());
+
+        stop.request_stop();
+        EXPECT_EQ(Disk::ErrorCode::Cancelled, reader.read(1, 1, &byte).code());
+    }
 }
 
 } // namespace

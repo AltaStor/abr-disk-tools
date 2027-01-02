@@ -15,6 +15,13 @@
 
 namespace Tool
 {
+    // Sends what abr-disk-lib says while it works to stderr, one line each.
+    void showDiskMessages();
+
+    // Prints why a call of abr-disk-lib failed and what to do about it, and remembers the error code the JSON result
+    // has for it. Returns whether the call succeeded, so that a caller can go on or give up in one line.
+    bool succeeded(const Disk::Error& error);
+
     // The disk 'backup' reads. A format derives from it to report what the disk says about itself.
     struct DiskSource {
         virtual ~DiskSource() = default;

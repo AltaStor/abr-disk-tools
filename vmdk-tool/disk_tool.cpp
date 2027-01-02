@@ -480,43 +480,45 @@ public:
         }
 
         auto pSource = std::make_unique<Tool::DiskSource>();
+        Disk::Error error;
 
         if (m_options.vmdk.empty()) {
-            pSource->reader = openFileReader(m_options.source);
+            pSource->reader = openFileReader(m_options.source, error);
         } else {
 #ifdef ABR_DISK_HAVE_VDDK
             auto pSession = std::make_shared<Vddk::Session>();
             pSource->session = pSession;
-            if (!useDefaultVddkConfig() || !pSession->connect(m_options.vddk, true)) {
+            if (!useDefaultVddkConfig() || !succeeded(pSession->connect(m_options.vddk, true))) {
                 return nullptr;
             }
             pSource->reader = pSession->openReader(m_options.vmdk, m_options.changeId,
-                                                   m_options.queryChunk.value_or(kDefaultQueryChunk));
+                                                   m_options.queryChunk.value_or(kDefaultQueryChunk), error);
 #endif
         }
-        return pSource->reader ? std::move(pSource) : nullptr;
+        return succeeded(error) && pSource->reader ? std::move(pSource) : nullptr;
     }
 
     // The VDDK never creates a VMDK, so only a new disk over SOAP is sized from the backup's geometry.
     std::unique_ptr<Tool::DiskTarget> openTarget(bool keepExisting, const DiskGeometry& image) override
     {
         auto pTarget = std::make_unique<Tool::DiskTarget>();
+        Disk::Error error;
 
         if (m_options.vmdk.empty()) {
-            pTarget->writer = openFileWriter(m_options.target, keepExisting);
+            pTarget->writer = openFileWriter(m_options.target, keepExisting, error);
         } else if (m_options.api == Api::Soap) {
             return openSoapTarget(keepExisting, image);
         } else {
 #ifdef ABR_DISK_HAVE_VDDK
             auto pSession = std::make_shared<Vddk::Session>();
             pTarget->session = pSession;
-            if (!useDefaultVddkConfig() || !pSession->connect(m_options.vddk, false)) {
+            if (!useDefaultVddkConfig() || !succeeded(pSession->connect(m_options.vddk, false))) {
                 return nullptr;
             }
-            pTarget->writer = pSession->openWriter(m_options.vmdk);
+            pTarget->writer = pSession->openWriter(m_options.vmdk, error);
 #endif
         }
-        return pTarget->writer ? std::move(pTarget) : nullptr;
+        return succeeded(error) && pTarget->writer ? std::move(pTarget) : nullptr;
     }
 
 private:
@@ -539,10 +541,7 @@ private:
         return nullptr;
 #else
         auto pReader = std::make_unique<Soap::DiskReader>();
-        if (!pReader->open(soapParams(m_options), m_options.vmdk, m_options.changeId)) {
-            if (pReader->changeIdRefused()) {
-                Tool::setErrorCode(Tool::kChangeIdRefused);
-            }
+        if (!succeeded(pReader->open(soapParams(m_options), m_options.vmdk, m_options.changeId))) {
             return nullptr;
         }
         auto pSource = std::make_unique<SoapSource>();
@@ -566,7 +565,7 @@ private:
             return nullptr;
         }
         auto pWriter = std::make_unique<Soap::DiskWriter>();
-        if (!pWriter->open(soapParams(m_options), m_options.vmdk, image.sectors * image.sectorSize)) {
+        if (!succeeded(pWriter->open(soapParams(m_options), m_options.vmdk, image.sectors * image.sectorSize))) {
             return nullptr;
         }
         auto pTarget = std::make_unique<Tool::DiskTarget>();
@@ -617,6 +616,11 @@ int main(int argc, char* argv[])
 {
     static const Tool::Context context{kBranding, parseCommonOptions,
                                        [] { return std::make_unique<VmdkTool>(); }};
+
+#ifdef ABR_DISK_HAVE_SOAP
+    // Retried requests and the like, shown with what abr-disk-lib itself has to say.
+    Soap::forwardLibraryLog();
+#endif
 
     const int result = Tool::run(argc, argv, context, dispatch);
 

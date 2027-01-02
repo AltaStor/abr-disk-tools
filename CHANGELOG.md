@@ -63,6 +63,16 @@ cherry-pick.
   more than 134,217,727 blocks fails with a message and leaves nothing behind.
   (abr-backup-lib)
 
+- A disk that was overwritten with `--api soap` right after an interrupted
+  restore to it kept its old change tracking, and `restore` reported success. The
+  next backup left out restored data and did not say so: a full backup of a disk
+  that had been empty before held nothing at all. ESXi keeps the disk open for
+  about a minute after the interruption and cannot reset the tracking meanwhile.
+  `restore` waits for it now, and fails when the tracking was not reset.
+  (abr-disk-lib)
+- An interrupted `restore --api soap` to a new disk took about five minutes to
+  remove its temporary VM, for which vCenter had to wait. It ends within a few
+  seconds now. (abr-disk-lib)
 - `nbdkit-abr-plugin` with `read-mode=cache` read the same stored blocks again and
   again when many small files were restored from S3. It took small files that lie
   near each other for one large file, fetched blocks ahead that nobody read, and
@@ -78,6 +88,9 @@ cherry-pick.
 - vsphere-soap-lib is updated. It keeps the session of a long `--api soap`
   transfer alive, logs in again when vCenter ended it, gives up on a server that
   stops answering, and compresses the data of a restore faster. (abr-disk-lib)
+- A source or a target file that cannot be opened, read or written is reported
+  with the reason the system gives, such as `Permission denied`. On Linux only
+  the path was named. (abr-disk-lib)
 - `backup` asks what there is to read before it creates the backup, so one that
   fails there leaves nothing in the repository, not even until it is removed.
 - Stored blocks of a backup on S3 that lie next to each other are read with one

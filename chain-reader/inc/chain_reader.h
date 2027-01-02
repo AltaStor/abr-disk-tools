@@ -30,12 +30,16 @@ namespace Chain
         // Takes a chain that openChain opened and checked, and works out where every block comes from.
         bool open(std::unique_ptr<BackupChain> chain, const Abr::ChainReadOptions& options = Abr::ChainReadOptions());
 
+        // Given before open(), the token also ends the decoder's waits for the repository.
+        void setStopToken(std::stop_token token) override { m_stop = std::move(token); }
+
         const DiskGeometry& geometry() const override { return m_geometry; }
 
         // The ranges the chain holds data for, merged where they touch.
-        bool dataRanges(std::vector<ByteRange>& ranges) override;
+        Disk::Error dataRanges(std::vector<ByteRange>& ranges) override;
 
-        bool read(uint64_t offset, uint32_t length, void* pBuf) override;
+        // backuplib says on stderr why a block could not be read; the error names the range.
+        Disk::Error read(uint64_t offset, uint32_t length, void* pBuf) override;
 
         // Stored chunks decoded so far.
         uint64_t chunkLoads() const { return m_decoder.stats().chunkLoads; }
@@ -47,5 +51,6 @@ namespace Chain
         // After the chain, so that it goes first: its threads stop before the backups close.
         Abr::ChainDecoder m_decoder;
         DiskGeometry m_geometry;
+        std::stop_token m_stop;
     };
 }

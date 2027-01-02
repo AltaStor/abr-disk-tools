@@ -8,6 +8,7 @@
 #include <iostream>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "abr_backup.h"
@@ -20,6 +21,28 @@ namespace {
     {
         return tool.disk().empty() ? file : tool.disk();
     }
+}
+
+void Tool::showDiskMessages()
+{
+    Disk::setMessageSink([](Disk::MessageLevel level, std::string_view message) {
+        // Written in one piece, since the threads of an upload have something to say too.
+        std::string line = level == Disk::MessageLevel::Warning ? "Warning: " : "";
+        line.append(message).append("\n");
+        std::cerr << line;
+    });
+}
+
+bool Tool::succeeded(const Disk::Error& error)
+{
+    if (error.ok()) {
+        return true;
+    }
+    if (error.code() == Disk::ErrorCode::ChangeIdRefused) {
+        setErrorCode(kChangeIdRefused);
+    }
+    std::cerr << "Error: " + error.message() + "\n" + (error.hint().empty() ? "" : error.hint() + "\n");
+    return false;
 }
 
 int Tool::runBackup(const std::string& programName, int argc, char* argv[])
@@ -59,10 +82,7 @@ int Tool::runBackup(const std::string& programName, int argc, char* argv[])
     // Asked before the backup is created, so that a change id the hypervisor refuses
     // leaves nothing in the repository, not even for a moment.
     std::vector<ByteRange> ranges;
-    if (!pSource->reader->dataRanges(ranges)) {
-        if (pSource->reader->changeIdRefused()) {
-            setErrorCode(kChangeIdRefused);
-        }
+    if (!succeeded(pSource->reader->dataRanges(ranges))) {
         return 1;
     }
 
@@ -215,7 +235,7 @@ int Tool::runRestore(const std::string& programName, int argc, char* argv[])
         }
     }
 
-    if (!pTarget->writer->setImageSize(info.sectors * info.sectorSize)) {
+    if (!succeeded(pTarget->writer->setImageSize(info.sectors * info.sectorSize))) {
         return 1;
     }
 

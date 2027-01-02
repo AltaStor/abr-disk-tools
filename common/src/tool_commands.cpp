@@ -18,6 +18,7 @@
 #include "abr_check.h"
 #include "plat.h"
 #include "tool_backup.h"
+#include "tool_disk.h"
 #include "tool_entries.h"
 #include "tool_json.h"
 
@@ -1100,6 +1101,7 @@ int Tool::run(int argc, char* argv[], const Context& context, const Dispatch& di
     if (json) {
         pErrors = std::make_unique<ErrorCollector>(std::cerr);
     }
+    showDiskMessages();
 
     // Reparse options starting at the command token, so the option parser
     // inside each command handler treats argv[1] ("<command>") as its name.

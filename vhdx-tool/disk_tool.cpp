@@ -263,13 +263,14 @@ public:
     std::unique_ptr<Tool::DiskSource> openSource() override
     {
         auto pSource = std::make_unique<VhdxSource>();
+        Disk::Error error;
 
         if (m_options.vhdx.empty()) {
-            pSource->reader = openFileReader(m_options.source);
+            pSource->reader = openFileReader(m_options.source, error);
         } else {
-            pSource->reader = Vhdx::openReader(m_options.vhdx, m_options.changeId, pSource->properties);
+            pSource->reader = Vhdx::openReader(m_options.vhdx, m_options.changeId, pSource->properties, error);
         }
-        return pSource->reader ? std::move(pSource) : nullptr;
+        return succeeded(error) ? std::move(pSource) : nullptr;
     }
 
     // A --vhdx target that is not there yet is created with the geometry of the backup
@@ -277,15 +278,17 @@ public:
     std::unique_ptr<Tool::DiskTarget> openTarget(bool keepExisting, const DiskGeometry& image) override
     {
         auto pTarget = std::make_unique<Tool::DiskTarget>();
+        Disk::Error error;
 
         if (m_options.vhdx.empty()) {
-            pTarget->writer = openFileWriter(m_options.target, keepExisting);
+            pTarget->writer = openFileWriter(m_options.target, keepExisting, error);
         } else {
             bool created = false;
-            pTarget->writer = Vhdx::openWriter(m_options.vhdx, keepExisting, image, created, {}, m_options.layout);
+            pTarget->writer = Vhdx::openWriter(m_options.vhdx, keepExisting, image, created, error, {},
+                                               m_options.layout);
             pTarget->created = created;
         }
-        return pTarget->writer ? std::move(pTarget) : nullptr;
+        return succeeded(error) ? std::move(pTarget) : nullptr;
     }
 
 private:

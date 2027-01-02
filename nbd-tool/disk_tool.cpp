@@ -273,9 +273,10 @@ public:
     std::unique_ptr<Tool::DiskSource> openSource() override
     {
         auto pSource = std::make_unique<NbdSource>();
+        Disk::Error error;
 
         if (m_options.nbd.empty()) {
-            pSource->reader = openFileReader(m_options.source);
+            pSource->reader = openFileReader(m_options.source, error);
         } else {
             Nbd::ReaderParams params;
             params.server = m_options.nbd;
@@ -284,21 +285,22 @@ public:
             params.bytesPerSecond = m_options.bwlimit * 1024 * 1024;
             params.discard = m_options.discard;
 
-            std::unique_ptr<Nbd::DiskReader> pReader = Nbd::openReader(params);
+            std::unique_ptr<Nbd::DiskReader> pReader = Nbd::openReader(params, error);
             pSource->nbd = pReader.get();
             pSource->exportName = m_options.exportName;
             pSource->discard = m_options.discard;
             pSource->reader = std::move(pReader);
         }
-        return pSource->reader ? std::move(pSource) : nullptr;
+        return succeeded(error) ? std::move(pSource) : nullptr;
     }
 
     std::unique_ptr<Tool::DiskTarget> openTarget(bool keepExisting, const DiskGeometry& image) override
     {
         (void)image;
         auto pTarget = std::make_unique<Tool::DiskTarget>();
-        pTarget->writer = openFileWriter(m_options.target, keepExisting);
-        return pTarget->writer ? std::move(pTarget) : nullptr;
+        Disk::Error error;
+        pTarget->writer = openFileWriter(m_options.target, keepExisting, error);
+        return succeeded(error) ? std::move(pTarget) : nullptr;
     }
 
 private:

@@ -10,6 +10,7 @@
 
 #include "plat.h"
 #include "tool_commands.h"
+#include "tool_disk.h"
 
 bool Tool::interrupted()
 {
@@ -77,7 +78,7 @@ bool Tool::copyToBackup(IDiskReader& reader, const std::vector<ByteRange>& range
                 return false;
             }
 
-            if (!reader.read(offset, count, buf.data())) {
+            if (!succeeded(reader.read(offset, count, buf.data()))) {
                 return false;
             }
 
@@ -186,7 +187,7 @@ bool Tool::copyChainToDisk(BackupChain& chain, const std::vector<MergedPiece>& p
                 return false;
             }
 
-            if (!writer.write(piece.origOffset + done, count, buf.data())) {
+            if (!succeeded(writer.write(piece.origOffset + done, count, buf.data()))) {
                 return false;
             }
 
@@ -196,7 +197,7 @@ bool Tool::copyChainToDisk(BackupChain& chain, const std::vector<MergedPiece>& p
     }
 
     progress.finish();
-    return writer.finish();
+    return succeeded(writer.finish());
 }
 
 bool Tool::checkRestoreNames(const CommonOptions& options)

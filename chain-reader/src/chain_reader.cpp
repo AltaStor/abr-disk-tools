@@ -6,6 +6,7 @@
 #include "chain_reader.h"
 
 #include <iostream>
+#include <string>
 
 bool Chain::ChainReader::open(std::unique_ptr<BackupChain> chain, const Abr::ChainReadOptions& options)
 {
@@ -14,8 +15,15 @@ bool Chain::ChainReader::open(std::unique_ptr<BackupChain> chain, const Abr::Cha
         return false;
     }
 
+    Abr::ChainReadOptions read = options;
+    if (m_stop.stop_possible()) {
+        read.stopRequested = [stop = m_stop, asked = options.stopRequested] {
+            return stop.stop_requested() || (asked && asked());
+        };
+    }
+
     m_decoder.close();
-    if (!m_decoder.open(chain->backups, chain->names, options)) {
+    if (!m_decoder.open(chain->backups, chain->names, read)) {
         return false;
     }
 
@@ -28,12 +36,11 @@ bool Chain::ChainReader::open(std::unique_ptr<BackupChain> chain, const Abr::Cha
     return true;
 }
 
-bool Chain::ChainReader::dataRanges(std::vector<ByteRange>& ranges)
+Disk::Error Chain::ChainReader::dataRanges(std::vector<ByteRange>& ranges)
 {
     ranges.clear();
     if (!m_chain) {
-        std::cerr << "Error: range query on a chain that is not open\n";
-        return false;
+        return Disk::Error(Disk::ErrorCode::InvalidArgument, "range query on a chain that is not open");
     }
 
     for (const MergedPiece& piece : m_decoder.plan()) {
@@ -43,14 +50,20 @@ bool Chain::ChainReader::dataRanges(std::vector<ByteRange>& ranges)
             ranges.push_back({piece.origOffset, piece.length});
         }
     }
-    return true;
+    return {};
 }
 
-bool Chain::ChainReader::read(uint64_t offset, uint32_t length, void* pBuf)
+Disk::Error Chain::ChainReader::read(uint64_t offset, uint32_t length, void* pBuf)
 {
     if (!m_chain) {
-        std::cerr << "Error: read on a chain that is not open\n";
-        return false;
+        return Disk::Error(Disk::ErrorCode::InvalidArgument, "read on a chain that is not open");
     }
-    return m_decoder.read(offset, length, pBuf);
+    if (!m_stop.stop_requested() && m_decoder.read(offset, length, pBuf)) {
+        return {};
+    }
+    if (m_stop.stop_requested()) {
+        return Disk::Error(Disk::ErrorCode::Cancelled, "stopped on request");
+    }
+    return Disk::Error(Disk::ErrorCode::IoError,
+                       "failed to read " + std::to_string(length) + " bytes at offset " + std::to_string(offset));
 }
